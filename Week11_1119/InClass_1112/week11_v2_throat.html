@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Launch 64 Throat</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --panel: #070707;
+      --line: #2b2b2b;
+      --line-strong: #555;
+      --pad: #121212;
+      --pad-line: #262626;
+      --dim: #7a7a7a;
+      --text: #f4f4f4;
+      --ink: #000;
+      --white: #fff;
+      font-family: Tahoma, Verdana, Geneva, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); display: grid; place-items: center; }
+    button, select, input { font: inherit; }
+
+    .rig { width: min(100%, 1180px); display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+    @media (max-width: 1000px) { .rig { grid-template-columns: minmax(0, 1fr); max-width: 640px; } }
+
+    .device, .throat { border: 1px solid var(--line); padding: clamp(14px, 3vw, 26px); background: var(--panel); min-width: 0; }
+
+    header, .toolbar, .transport, .readout { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .eyebrow { font-size: 10px; letter-spacing: 2.4px; color: var(--dim); text-transform: uppercase; }
+    h1, h2 { font-weight: 700; letter-spacing: 1px; margin: 6px 0 0; }
+    h1 { font-size: 28px; }
+    h2 { font-size: 22px; }
+    .status { font-size: 12px; color: var(--dim); }
+    .status.live { color: var(--white); }
+    .status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; margin-right: 6px; }
+    .status.live .dot { background: currentColor; }
+    .status.playing .dot { animation: blink .5s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: .2; } }
+
+    .toolbar { margin: 22px 0 16px; }
+    .seg { display: inline-flex; border: 1px solid var(--line-strong); }
+    .pill { border: 1px solid var(--line-strong); background: transparent; color: var(--text); padding: 8px 13px; cursor: pointer; font-size: 12px; letter-spacing: .5px; }
+    .seg .pill { border: 0; }
+    .seg .pill + .pill { border-left: 1px solid var(--line-strong); }
+    .pill:hover { background: #1a1a1a; }
+    .pill[aria-pressed="true"] { background: var(--white); color: var(--ink); }
+    select.pill { background: var(--bg); }
+    .group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    label { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 1px; color: var(--dim); text-transform: uppercase; }
+    label b { color: var(--text); min-width: 26px; }
+    input[type=range] { width: 96px; accent-color: var(--white); }
+
+    .board { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 8px; }
+    .steps, .pad-grid, .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(4px, 1.4vw, 8px); }
+    .steps span { text-align: center; font-size: 10px; color: #444; padding-bottom: 4px; border-bottom: 2px solid #1d1d1d; }
+    .steps span.on { color: var(--white); border-color: var(--white); }
+    .labels { display: grid; grid-template-rows: repeat(8, 1fr); gap: clamp(4px, 1.4vw, 8px); }
+    .labels span { display: flex; align-items: center; justify-content: flex-end; font-size: 10px; letter-spacing: .5px; color: var(--dim); white-space: nowrap; }
+    .pad-grid, .keys { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+    .pad { aspect-ratio: 1; min-width: 0; padding: 2px; cursor: pointer; background: var(--pad); border: 1px solid var(--pad-line); color: #555; font-size: clamp(9px, 1.8vw, 13px); transition: background .12s, color .12s, border-color .12s, transform .06s, box-shadow .2s; }
+    .pad:hover { border-color: #666; }
+    .pad.root { border-color: #6a6a6a; color: #dcdcdc; }
+    .pad.col { background: #1f1f1f; border-color: #3d3d3d; }
+    .pad.active { background: #d8d8d8; border-color: #d8d8d8; color: var(--ink); }
+    .pad.active.col { background: var(--white); }
+    .pad.soft { background: #4a4a4a; border-color: #6a6a6a; }
+    .pad.soft.col { background: #5e5e5e; }
+    .pad.stutter { font-size: clamp(8px, 1.5vw, 11px); font-weight: 700; background-image: repeating-linear-gradient(90deg, transparent 0 3px, rgba(0,0,0,.18) 3px 5px); }
+    .steps span.beat { color: #8a8a8a; }
+
+    .pager { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; flex-wrap: wrap; }
+    .pager[hidden] { display: none; }
+    .pager .pill { padding: 5px 10px; font-size: 11px; }
+    .bar-readout { margin-left: auto; font-size: 10px; letter-spacing: 1.5px; color: var(--dim); }
+    .pad.pressed, .pad.hit, .key.pressed { background: var(--white); color: var(--ink); border-color: var(--white); box-shadow: 0 0 0 1px var(--white), 0 0 18px rgba(255,255,255,.55); transition: none; }
+    .pad.pressed { transform: scale(.92); }
+    .pad:focus-visible, .pill:focus-visible, .key:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
+
+    .keys-row { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; margin-top: 10px; }
+    .keys-row[hidden] { display: none; }
+    .key { padding: 9px 0 7px; background: transparent; border: 1px solid var(--line-strong); color: var(--text); cursor: pointer; font-size: 11px; line-height: 1.3; }
+    .key small { display: block; font-size: 9px; color: var(--dim); }
+    .key.pressed small { color: #333; }
+    .key.current { border-color: var(--white); }
+
+    .transport { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+    .transport.tempo { margin-top: 10px; border-top: 0; padding-top: 0; }
+    .pill.primary { background: var(--white); color: var(--ink); border-color: var(--white); min-width: 92px; }
+    .pill.primary:hover { background: #ddd; }
+    .readout { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); font-size: 11px; letter-spacing: 1px; color: var(--dim); }
+    .readout b { color: var(--text); letter-spacing: 0; }
+    .legend { margin: 14px 0 0; min-height: 34px; line-height: 1.6; font-size: 12px; color: #aaa; }
+    .note { font-size: 11px; color: #5c5c5c; line-height: 1.6; margin: 10px 0 0; }
+    .note a { color: #8a8a8a; }
+    kbd { font-family: inherit; font-size: 10px; border: 1px solid #444; padding: 1px 5px; color: #ddd; }
+
+    .throat { display: flex; flex-direction: column; }
+    .head-wrap { position: relative; flex: 1; min-height: 360px; margin-top: 16px; border: 1px solid var(--line); }
+    #head { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .big { position: absolute; left: 14px; top: 10px; font-size: 40px; font-weight: 700; letter-spacing: 1px; color: var(--white); text-shadow: 0 0 14px rgba(255,255,255,.5); pointer-events: none; }
+
+    @media (max-width: 460px) {
+      .device, .throat { padding: 12px; }
+      .labels span { font-size: 8px; }
+      .board, .keys-row { column-gap: 6px; }
+      .readout { flex-direction: column; align-items: flex-start; gap: 4px; }
+      h1 { font-size: 22px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="rig">
+    <main class="device">
+      <header>
+        <div>
+          <div class="eyebrow">V2 / Launchpad × Throat</div>
+          <h1>LAUNCH / 64</h1>
+        </div>
+        <div class="status" id="status" aria-live="polite"><span class="dot"></span><span id="statusText">Tap a pad to start audio</span></div>
+      </header>
+
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Pad mode">
+          <button class="pill" id="playMode" aria-pressed="true">Mouth</button>
+          <button class="pill" id="adlibMode" aria-pressed="false">Ad-lib</button>
+          <button class="pill" id="seqMode" aria-pressed="false">Beatbox</button>
+        </div>
+        <div class="group">
+          <label>Scale
+            <select class="pill" id="scale">
+              <option value="major">Major</option>
+              <option value="minor" selected>Minor</option>
+              <option value="pentatonic">Pentatonic</option>
+            </select>
+          </label>
+          <label>Range
+            <select class="pill" id="octave">
+              <option value="36">Low</option>
+              <option value="48" selected>Mid</option>
+              <option value="60">High</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="pager" id="pager" hidden>
+        <div class="seg" role="group" aria-label="Steps shown">
+          <button class="pill" id="page0" aria-pressed="true">1–8</button>
+          <button class="pill" id="page1" aria-pressed="false">9–16</button>
+        </div>
+        <button class="pill" id="follow" aria-pressed="true" title="The page follows the playhead">Follow</button>
+        <button class="pill" id="fillOn" aria-pressed="true" title="Every 4th bar, steps 13–16 play the demo's fill">Fill</button>
+        <span class="bar-readout" id="barReadout"></span>
+      </div>
+
+      <div class="board">
+        <div></div>
+        <div class="steps" id="steps" aria-hidden="true"></div>
+        <div class="labels" id="labels" aria-hidden="true"></div>
+        <div class="pad-grid" id="padGrid" aria-label="8 by 8 pad controller"></div>
+      </div>
+
+      <div class="keys-row" id="keysRow">
+        <div class="labels-note"></div>
+        <div class="keys" id="keys" aria-label="Pitch keys"></div>
+      </div>
+
+      <div class="transport">
+        <div class="group">
+          <button class="pill primary" id="startStop">▶ Start</button>
+          <div class="seg" role="group" aria-label="Tracks playing">
+            <button class="pill" id="beatOn" aria-pressed="true">Beat</button>
+            <button class="pill" id="vocalOn" aria-pressed="true">Vocal</button>
+          </div>
+          <div class="seg" role="group" aria-label="Hyperpop">
+            <button class="pill" id="hyperOn" aria-pressed="false" title="Vocal an octave up, through a smaller mouth, hard auto-tune">Hyper</button>
+            <button class="pill" id="glitchOn" aria-pressed="false" title="Bit-crush everything">Glitch</button>
+          </div>
+        </div>
+      </div>
+      <div class="transport tempo">
+        <div class="group">
+          <button class="pill" data-demo="0" title="Boots &amp; Cats · 100 BPM">Demo 1</button>
+          <button class="pill" data-demo="1" title="Boom Bap · 90 BPM">Demo 2</button>
+          <button class="pill" data-demo="2" title="Trap · 140 BPM">Demo 3</button>
+          <button class="pill" data-demo="3" title="Hyperpop · 160 BPM">Demo 4</button>
+          <button class="pill" id="random">Random</button>
+          <button class="pill" id="clear">Clear</button>
+        </div>
+      </div>
+      <div class="transport tempo">
+        <div class="group">
+          <label>BPM <input id="bpm" type="range" min="60" max="180" value="100" /> <b id="bpmValue">100</b></label>
+          <label>Swing <input id="swing" type="range" min="0" max="70" value="0" /> <b id="swingValue">0</b></label>
+          <label>Vol <input id="vol" type="range" min="-30" max="6" value="0" /></label>
+        </div>
+      </div>
+
+      <p class="legend" id="legend"></p>
+      <p class="note"><kbd>Space</kbd> start / stop &nbsp; <kbd>↑</kbd><kbd>↓</kbd> tempo &nbsp; Needs a local server (the voice runs in an AudioWorklet) and an internet connection for Tone.js.</p>
+    </main>
+
+    <section class="throat" aria-label="Throat">
+      <header>
+        <div>
+          <div class="eyebrow">Physical model / 44-section vocal tract</div>
+          <h2>THROAT</h2>
+        </div>
+      </header>
+      <div class="head-wrap">
+        <canvas id="head" aria-label="Side view of a head showing the vocal tract"></canvas>
+        <div class="big" id="bigLabel"></div>
+      </div>
+      <div class="readout">
+        <span>SOUND <b id="sound">—</b></span>
+        <span>NOTE <b id="noteName">—</b></span>
+        <span>F0 <b id="f0">—</b></span>
+      </div>
+      <p class="note">No samples: every sound is air pushed through a simulated tube from the vocal folds to the lips. Inspired by <a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noopener">CHIMERA</a> by Jameson Hodge (MIT).</p>
+    </section>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script src="practice01_v2.js?v=5"></script>
+</body>
+</html>

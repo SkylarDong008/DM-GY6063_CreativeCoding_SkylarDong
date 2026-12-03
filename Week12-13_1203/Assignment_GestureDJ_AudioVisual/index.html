@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gesture DJ</title>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
+  <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="start">
+    <div class="wrap">
+      <p class="tag">* Creative Coding · ml5 + audio + visualization</p>
+      <h1>Gesture DJ</h1>
+      <p class="lede">Two platters, two hands. Pinch to hold, move in a circle to scratch. The sound is drawn as grooves.</p>
+      <div class="btns">
+        <button id="btnCam" class="solid">Start with camera &nbsp;→</button>
+        <button id="btnMouse" class="link">Mouse / touch only</button>
+      </div>
+      <p class="hint">Pinch a slider to drag it. Drop audio files onto a platter, or use Load A / Load B.</p>
+      <p id="msg"></p>
+    </div>
+  </div>
+
+  <div id="bar" hidden>
+    <label class="file">Load A<input type="file" id="fileA" accept="audio/*" /></label>
+    <label class="file">Load B<input type="file" id="fileB" accept="audio/*" /></label>
+    <label class="bpm">A <input type="number" id="bpmA" min="60" max="200" step="0.1" /> BPM</label>
+    <label class="bpm">B <input type="number" id="bpmB" min="60" max="200" step="0.1" /> BPM</label>
+  </div>
+
+  <script src="sketch.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "inclass", "url": "http://localhost:5517", "port": 5517 }
+  ]
+}

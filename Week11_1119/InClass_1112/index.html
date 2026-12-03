@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pearl Shell</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: Tahoma, sans-serif; max-width: 560px; margin: 48px auto; padding: 0 20px; color: #222; }
+  button { font: inherit; padding: 8px 14px; margin: 0 8px 8px 0; border: 1px solid #222; background: #fff; border-radius: 6px; cursor: pointer; }
+  #status { margin-top: 16px; color: #777; }
+  #meter { margin-top: 8px; color: #aaa; font-size: 13px; }
+</style>
+</head>
+<body>
+<h2>Pearl Shell</h2>
+<p>Open from localhost in Chrome. Click Start once. After that nothing happens until the pearl arrives.</p>
+<button id="start">Start</button>
+<button id="pick">Pick port manually</button><br>
+<button id="simIn">Simulate IN</button>
+<button id="simOut">Simulate OUT</button>
+<div id="status">Not started.</div>
+<div id="meter"></div>
+<div id="hall" style="margin-top:8px;font-family:monospace;font-size:13px;color:#888"></div>
+<button id="rezero" style="margin-top:8px">Re-zero Hall (magnet far away)</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<script src="practice04_clamShell.js"></script>
+
+
+
+</body>
+</html>

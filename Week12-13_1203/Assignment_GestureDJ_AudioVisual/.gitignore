@@ -1,0 +1,4 @@
+.DS_Store
+# third-party tracks downloaded for testing: do not redistribute
+/*.mp3
+/*.wav
