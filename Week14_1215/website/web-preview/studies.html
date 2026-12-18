@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sonic Record · Motion Study</title>
+<style>
+*{box-sizing:border-box;font-family:Tahoma,sans-serif}body{margin:0;background:#f4f4f1;color:#202229}main{max-width:1230px;margin:auto;padding:4vw}header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px}header,footer,small{font-size:11px;letter-spacing:1.5px;text-transform:uppercase}header,footer{padding:16px 0;border-block:1px solid #cccdcd}article{display:grid;grid-template-columns:1.7fr 1fr;align-items:center;gap:5%;padding:30px 0}canvas{width:100%;display:block}h1{font-size:clamp(32px,4vw,60px);letter-spacing:-2px;font-weight:400;margin:14px 0}p{line-height:1.55;color:#5c616a;font-size:14px;min-height:66px}button,select{cursor:pointer;border:1px solid #cfd0d2;border-radius:30px;padding:11px 15px;background:transparent;color:inherit;font-size:14px}button:hover{border-color:#555}button.on,#play{color:white;background:#262739;border-color:#262739}nav{display:flex;gap:6px;flex-wrap:wrap}label{display:block;margin:22px 0;font-size:14px}input{width:100%;accent-color:#5849b2;margin:12px 0 0}output{color:#5849b2}#play{flex:1}hr{border:0;border-top:1px solid #d3d4d5;margin:22px 0}footer{line-height:1.7} @media(max-width:760px){article{display:block}main{padding:16px}aside{margin:20px 0}header,footer{font-size:9px}}
+</style><main><header><b>SONIC RECORD　/　01</b><span>Motion study　·　Simulation only</span></header>
+<article><canvas width="1600" height="1600" aria-label="Simulated pen path on a rotating acrylic disc"></canvas>
+<aside><small>120 BPM　/　02:00　/　Ø 190 mm</small><h1 id="title"></h1><nav><button>Flow</button><button>Pulse</button><button>Orbit</button><button>Mix</button></nav><p id="desc"></p>
+<label><span class="row">Turntable speed <output></output></span><input id="rpm" type="range" min="6" max="33" step=".25" value="15"></label>
+<label><span class="row">Radial amplitude <output></output></span><input id="amp" type="range" min="0" max="10" step=".25" value="6"></label>
+<hr><label><span class="row">Drawing progress <output></output></span><input id="time" type="range" min="0" max="120" step=".01" value="120"></label>
+<div class="row"><button id="play">Replay</button><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select><button id="save">Save PNG</button></div></aside></article>
+<footer><span>Synthetic rhythm · ideal pen path</span><span>Fixed pen axis　/　clockwise rotation</span></footer></main>
+<script>
+const TAU=2*Math.PI, hz=160
+function path(mode,rpm,amp){
+ let pts=[]
+ for(let i=0;i<=120*hz;i++){
+ let t=i/hz,b=TAU*2*t,s=Math.sin,c=Math.cos
+ let energy=.57+.22*s(t*.19)+.14*c(t*.47)+.06*s(t*1.4)
+ let flow=.64*s(.507*b+.95*s(.19*t))+.28*c(.246*b)+.08*s(b)
+ let pulse=2*((1+c(b+.24*s(.4*t)))/2)**5-1
+ let orbit=s(b+.056*t)
+ let blend=x=>.5+.5*Math.tanh(x/2)
+ let mix=flow*(1-blend(t-40))+pulse*(blend(t-40)-blend(t-80))+orbit*blend(t-80)
+ let r=82-62*t/120+amp*energy*[flow,pulse,orbit,mix][mode]
+ let a=-TAU*rpm*t/60
+ pts.push([r*c(a),r*s(a),r])
+ }
+ return pts
+}
+const $=q=>document.querySelector(q),canvas=$('canvas'),g=canvas.getContext('2d'),out=document.querySelectorAll('output'),buttons=document.querySelectorAll('nav button')
+let raf,mode=2,pts,playing=false,last=0,t=120,rpm=15
+function update(){
+ rpm=+$('#rpm').value;pts=path(mode,rpm,+$('#amp').value)
+ buttons.forEach((b,i)=>b.classList.toggle('on',mode===i))
+ $('#title').textContent=buttons[mode].textContent
+ $('#desc').textContent=['A slow swell follows the changing energy of the track. Adjacent turns drift in and out of phase.','Each beat pushes the pen outward. The length of each spike follows the synthetic energy envelope.','A smooth oscillation follows the beat. A slight phase drift turns the petals as the spiral moves inward.','Read from the outside in. Flow, Pulse and Orbit blend into one continuous line over three 40-second sections.'][mode]
+ out[0].textContent=rpm+' RPM';out[1].textContent=$('#amp').value+' mm';draw()
+}
+function draw(){
+ let i=Math.round(t*hz),a=TAU*rpm*i/hz/60
+ g.setTransform(8,0,0,8,800,800);g.clearRect(-100,-100,200,200)
+ function circle(r,fill,stroke,w){g.beginPath();g.arc(0,0,r,0,TAU);g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=w;g.stroke()}
+ let grad=g.createLinearGradient(-80,-70,70,90);['#e3e8ec','#fff','#eef0fa','#fbfcfb','#d9e1e5'].forEach((v,j)=>grad.addColorStop(j/4,v))
+ g.shadowColor='#26304c44';g.shadowBlur=27;g.shadowOffsetY=13;circle(95,grad,'#a7b1bf',.35);g.shadowColor='transparent';circle(94,'transparent','white',.6)
+ g.save();g.rotate(a);g.beginPath();for(let j=0;j<=i;j++)g.lineTo(pts[j][0],pts[j][1])
+ g.lineWidth=.29;g.lineJoin='round';g.strokeStyle='#262053df';g.stroke();g.restore()
+ circle(4,'#f4f4f1','#adb4bf',.35)
+ if(t<120){g.translate(pts[i][2],0);circle(1.2,'#eb5c31','white',.35);g.beginPath();g.moveTo(2,0);g.lineTo(99,0);g.strokeStyle='#eb5c31';g.lineWidth=.24;g.stroke()}
+ out[2].textContent=Math.floor(t)+' s / 120 s';$('#time').value=t;$('#play').textContent=playing?'Pause':t===120?'Replay':'Play'
+}
+function frame(now){if(!playing)return;t=Math.min(120,t+(now-last)*$('#speed').value/1000);last=now;if(t===120)playing=false;draw();if(playing)raf=requestAnimationFrame(frame)}
+$('#play').onclick=()=>{cancelAnimationFrame(raf);playing=!playing;if(t===120)t=0;last=performance.now();draw();if(playing)raf=requestAnimationFrame(frame)}
+$('#time').oninput=e=>{cancelAnimationFrame(raf);playing=false;t=+e.target.value;draw()}
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;update()})
+$('#rpm').oninput=$('#amp').oninput=update
+$('#save').onclick=()=>{let link=document.createElement('a');link.href=canvas.toDataURL();link.download='Sonic_'+buttons[mode].textContent+'.png';link.click()}
+update()
+</script></html>

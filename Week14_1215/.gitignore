@@ -1,0 +1,28 @@
+# macOS
+.DS_Store
+
+# Build output (Start_Sonic.command compiles it from RekordAudio.swift)
+plotter/.sonic-audio
+
+# Submission and hand-in archives
+/*.zip
+
+# Raw phone photos and video (large, contain location metadata, not used by the pages)
+*.HEIC
+*.heic
+*.MOV
+*.mov
+
+# Private working notes and planning documents (kept locally)
+plotter/Plotter_V05_6_Diagnosis.md
+website/Sonic_Record_Site_Framework.md
+website/Sonic_Record_Website_Copy.html
+website/Sonic_Record_Website_Copy.md
+build/dashboards/
+
+# Intermediate iterations and backups; milestones stay in plotter/versions/
+plotter/Plotter_V05_7a.html
+plotter/versions/Plotter_V05_*.html
+
+# Duplicates of the turntable/ folders
+build/turntable/*.zip

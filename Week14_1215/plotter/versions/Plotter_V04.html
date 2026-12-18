@@ -1,0 +1,475 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonic Record · Music → Plotter</title>
+<style>
+*{box-sizing:border-box}body{background:#fff;color:#111;margin:0;font:15px Tahoma,sans-serif}main{max-width:980px;margin:auto;padding:32px 20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}small,b,pre,output{font:13px Tahoma,sans-serif}small{letter-spacing:1px}h1{font-size:32px;letter-spacing:-1px;margin:6px 0}h2{font-size:17px;margin:0 0 16px}section{background:white;border-top:1px solid #ddd;padding:22px 0;margin-top:8px}button,select{color:inherit;background:#fff;border:1px solid #ccc;border-radius:4px;font:inherit;padding:11px 15px;cursor:pointer}button:hover:enabled{border-color:#111}button:active:enabled{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}#connect,.accent{background:#111;color:white}#hold{background:#eee;color:#111}#state{background:#f3f3f3;color:#333;border-radius:3px;padding:8px 14px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pos{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0}output{font-size:clamp(16px,3vw,30px);display:block;margin-top:4px}pre{height:143px;overflow:auto;background:#f7f7f7;color:#222;padding:14px;line-height:1.65;border-radius:0;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}#note{color:#111}label{display:block;margin-top:14px;font-size:14px}input{accent-color:#111}@media(max-width:680px){.cols{display:block}main{padding:16px 10px}section{padding:14px 0}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}input[type=range]{width:100%;accent-color:#111;margin:12px 0}label b{float:right;color:#111}canvas{width:100%;height:205px;display:block;margin:14px 0;background:#fafafa;border-radius:0}.stats{padding:14px 0;border-top:1px solid #ddd}.stats b{display:block;font-size:18px;margin-top:6px}button.active{background:#111;color:white}#stop{background:#000;color:white}#actions{margin-top:16px}h2{margin:0}b,small,output,pre{font-variant-numeric:tabular-nums}#note{min-height:22px}.pos{margin:12px 0}main{padding-top:18px}nav{display:flex;gap:5px;flex-wrap:wrap}nav button{font-size:14px}select{padding:9px} @media(max-width:720px){.grid{grid-template-columns:1fr 1fr}canvas{height:150px}section{padding:13px 0}}
+.jog{display:grid;grid-template-columns:1fr 1.2fr;gap:20px;align-items:center}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}.keys button:first-child,.keys button:last-child{grid-column:2}.keys button:nth-child(2){grid-column:1}.keys button{padding:10px 4px}.keys button.lit{background:#111;color:white;opacity:1}#xy{height:auto;margin:8px 0}.flips{display:flex;gap:15px;flex-wrap:wrap}.flips label{margin:4px 0}@media(max-width:650px){.jog{display:block}}
+header{padding:10px 0 18px}small{color:#666}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #111;outline-offset:3px}
+#connect,.accent,button.active,#stop,.keys button.lit{border-color:#111}
+button:disabled:not(.lit){background:#f5f5f5!important;color:#888!important;border-color:#eee!important;opacity:1}
+#stop{font-weight:bold}::selection{background:#222;color:#fff}
+#midiPane{background:#eef3ff;border-radius:14px;padding:20px}#meter{height:9px;background:#ccd7ee;border-radius:8px;margin:22px 6px;position:relative}#dot{position:absolute;left:50%;top:-5px;width:19px;height:19px;border-radius:50%;background:#2148dd;transform:translateX(-50%)}#midiPane p{color:#293960}#route{background:#2148dd;color:white}#route.active{background:#b02623}#midiPane .row{flex-wrap:wrap}
+#music{background:#10203b;color:white;padding:20px;border-radius:14px}#music p,#music small{color:#ccdbf3}#music .row{flex-wrap:wrap;gap:10px}#music select{max-width:100%;color:#11203a}#music button{color:#142445;background:#a7f5da}#music canvas{background:#142b4c;height:155px}#music label{display:grid;gap:7px}#music meter{width:100%;height:20px}#music .grid{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}#music #auto.active{background:#ffb898}#music h2{color:white}</style>
+<main><header><div><small>SONIC RECORD　/　V.04</small><h1>Music → Plotter</h1></div><div class="row"><b id="state">Offline</b><button id="connect">Connect Plotter</button></div></header>
+<section id="music" lang="en">
+<div class="row"><h2>Live audio　/　Auto path</h2><button id="auto" disabled>Start Auto</button></div>
+<p>Preview with audio first. For system audio, share the entire screen with audio turned on, or let the Mac microphone listen to the speakers. Audio is analyzed only on this page.</p>
+<div class="row"><select id="source" aria-label="Input"><option value="system">System audio · Rekordbox</option><option value="mic">Microphone / audio input</option></select><button id="listen">Connect Audio</button><b id="audioState">Not connected</b></div>
+<meter id="power" min="-90" max="0" value="-90"></meter>
+<div class="grid">
+<label>Music feature<select id="feature"><option>Low · 40–180 Hz</option><option>Overall loudness · RMS</option><option>Mid · 250–2000 Hz</option><option>High · 2–8 kHz</option><option>Fixed swing · while there is sound</option></select></label>
+<label>Path<select id="shape"><option>Sine</option><option>Cosine</option><option>Triangle</option><option>Rounded</option><option>Transition</option></select></label>
+<label>Max swing<select id="extent"><option>0.5</option><option>1</option><option>1.5</option><option>2</option></select></label>
+<label>Round trips / s<select id="rate"><option>0.25</option><option selected>0.5</option><option>0.75</option><option>1</option></select></label>
+<label>Silence gate<select id="gate"><option>-65</option><option selected>-50</option><option>-40</option><option>-30</option><option>-20</option></select></label>
+</div>
+<canvas id="signal" width="1200" height="240"></canvas>
+<div class="row"><small>Last 8 s　Green · target　White · machine feedback　Units mm / Hz / dBFS</small><b id="readout">Preview only</b></div>
+<p>Auto mode moves along the logical left/right axis. Remove the pen, leave enough clearance, tick Enable motion, then press Start Auto. Silence pauses; sound resumes. Press Esc or switch windows to release control. The pen is not lifted automatically.</p>
+</section>
+<section hidden>
+<div class="row"><nav id="waves"><button class="active">Sine</button><button>Triangle</button><button>Rounded Triangle</button><button>Transition</button></nav>
+<select id="axis" aria-label="Test axis"><option>X</option><option>Y</option></select></div>
+<div class="grid">
+<label>Amplitude <b></b><input type="range" id="amp" min=".2" max="2" step=".1" value=".7"></label>
+<label>Frequency <b></b><input type="range" id="freq" min=".25" max="2" step=".25" value="1"></label>
+<label>Speed limit <b></b><input type="range" id="speed" min="2" max="16" step="1" value="10"></label>
+<label>Cycles <b></b><input type="range" id="cycles" min="2" max="10" step="2" value="4"></label>
+</div>
+<div class="row"><small>DISPLACEMENT / mm</small><b style="color:#666">━ Planned　 <span style="color:#111">● MPos samples</span></b></div>
+<canvas width="1600" height="390" aria-label="Displacement over time"></canvas>
+<div class="row"><b id="summary"></b><button id="preview">Preview Only</button></div>
+<p id="detail"></p></section>
+<section><div class="row"><small>MACHINE POSITION / mm</small><b id="start">Start not set</b></div>
+<div class="pos"><div>X<output>—</output></div><div>Y<output>—</output></div><div>Z<output>—</output></div></div>
+<label><input type="checkbox" id="arm" disabled> Enable motion for this connection. Pen removed, hands clear, at least 3 mm free in both directions.</label>
+<div class="row" id="actions"><nav><button class="accent" hidden id="run" disabled>Run Test</button><button id="stop" disabled>Stop · Esc</button></nav><button hidden id="back" disabled>Return to Start</button></div>
+<p id="note" role="status">Use Chrome. Close other plotter tabs before connecting.</p></section>
+<section id="midiPane" lang="en">
+<div class="row"><h2>01　DDJ-FLX4</h2><button id="midi">Connect MIDI</button></div>
+<p id="device">Connect MIDI, then gently turn the selected jog wheel. The blue dot previews the input, so you can test without the plotter.</p>
+<div class="row"><select id="deck" aria-label="Select deck"><option value="0">Left · Deck 1</option><option value="1">Right · Deck 2</option></select><b id="raw">Waiting for jog wheel input</b></div>
+<div id="meter"><span id="dot"></span></div>
+<div class="row"><small>← Counter-clockwise</small><b>Input preview · not the real position</b><small>Clockwise →</small></div>
+<hr>
+<div class="row"><h2>02　DrawCore</h2><button id="route" disabled>Enable DJ Motion</button></div>
+<p id="live">Preview only · Remove the pen and check for 3 mm of clearance on each side. Connect the plotter, tick Enable motion below, then press Enable DJ Motion.</p>
+<p>Each step is 0.5 mm, up to 2 mm either side of the starting position. New input is ignored while a step is moving. Press Esc or switch windows to release control; a step already sent will finish. The pen is not lifted automatically.</p>
+</section>
+<section><div class="row"><h2>Keyboard Jog</h2><b id="mapping"></b></div>
+<div class="jog"><div>
+<div class="row">Step size<select id="stepSize" aria-label="Step size"><option value=".5">0.5 mm</option><option selected value="1">1 mm</option><option value="2">2 mm</option></select></div>
+<div class="keys"><button id="ArrowUp">↑ Up</button><button id="ArrowLeft">← Left</button><button id="resetXY">Clear trail</button><button id="ArrowRight">Right →</button><button id="ArrowDown">↓ Down</button></div>
+<div class="flips"><label><input id="swap" type="checkbox"> Swap XY</label><label><input id="flipX" type="checkbox"> Flip left/right</label><label><input id="flipY" type="checkbox"> Flip up/down</label></div>
+<p>Tap an arrow to check direction. Hold to repeat while the path is clear. Release or press Esc to end repeats. The current step can finish.</p>
+<p>Swap axes if Right moves vertically. Flip any direction that feels reversed. These settings also apply to waveform tests. Machine coordinates above stay unchanged.</p></div>
+<div><canvas width="780" height="380" id="xy" aria-label="Mapped XY position history"></canvas><div class="row"><small>XY TRAIL / MPos</small><b id="point">Waiting for data</b></div><p>Relative to the first point. The plot follows the selected mapping and cannot verify physical direction.</p></div></div></section>
+<section><div class="row"><h2>Stream Monitor</h2><small>115200 BAUD</small></div><br>
+<div class="grid stats"><div>Pending segments<b id="queue">0 / 3</b></div><div>Last ACK<b id="ack">—</b></div><div>Sent<b id="sent">0</b></div><div>Elapsed<b id="elapsed">0.00 s</b></div></div>
+<p>Pending is estimated from position reports. ACK measures command response time, not physical motion. MPos is controller feedback, not a sensor measurement.</p>
+<pre id="log"></pre><button id="clear">Clear Log</button></section></main>
+<script>
+const $=q=>document.querySelector(q),all=q=>document.querySelectorAll(q),ctx=$('canvas[aria-label="Displacement over time"]').getContext('2d')
+const controls=[...all('input[type=range]')],modes=[...all('#waves button')].slice(0,4)
+let mode=0,plan,samples=[],clock=0,preview=0,port,writer,reader,verified=false,closing=false,opening=false
+let state='',pos=[],last=0,home=null,job=null,lock=false,polled=0,connected=0,latency=null,count=0
+const dirs={ArrowUp:[1,1],ArrowDown:[1,-1],ArrowLeft:[0,-1],ArrowRight:[0,1]}
+const prefs=['swap','flipX','flipY'],xy=$('#xy').getContext('2d')
+let held='',repeatAt=0,trail=[],base=null
+function mapAxis(n){
+ return {i:$('#swap').checked?1-n:n,sign:$(n?'#flipY':'#flipX').checked?-1:1}
+}
+function describe(n){const a=mapAxis(n);return 'XY'[a.i]+(a.sign>0?'+':'−')}
+function trace(clear=false){
+ if(clear){base=null;trail=[]}
+ if(pos.length===3&&verified){
+ base??=pos.slice()
+ const v=[0,1].map(n=>{const a=mapAxis(n);return (pos[a.i]-base[a.i])*a.sign})
+ if(!clear&&trail.length&&v.every((x,i)=>x===trail.at(-1)[i]))return
+ trail.push(v);if(trail.length>1200)trail.shift()
+ }
+ const g=xy,k=Math.min(36, ...trail.map(([x,y])=>Math.min(350/(Math.abs(x)||.01),150/(Math.abs(y)||.01))))
+ g.clearRect(0,0,780,380)
+ for(let i=-10;i<=10;i++){g.fillStyle=i?'#eee':'#bbb';g.fillRect(390+i*36,0,2,380);g.fillRect(0,190+i*36,780,2)}
+ g.font='21px Tahoma';g.fillStyle='#555';g.fillText('↑ Y',403,30);g.fillText('X →',720,178)
+ g.beginPath();for(const [x,y] of trail)g.lineTo(390+k*x,190-k*y)
+ g.lineWidth=4;g.strokeStyle='#777';g.stroke()
+ if(!trail.length){$('#point').textContent='Waiting for data';return}
+ const [x,y]=trail.at(-1);g.fillStyle='#000';g.beginPath();g.arc(390+k*x,190-k*y,8,0,7);g.fill()
+ $('#point').textContent='X '+x.toFixed(2)+'   Y '+y.toFixed(2)+' mm'
+}
+function jogKey(key,dj=false){
+ if(center||origin&&!dj)return
+ if(!ready()||!$('#arm').checked||Date.now()-last>350)return
+ const [n,d]=dirs[key],{i,sign}=mapAxis(n),dx=sign*d*(dj ? 0.5 : Number($('#stepSize').value))
+ if(![.5,1,2].includes(Math.abs(dx)))return
+ home=null
+ job={i,x:pos[i],steps:[{dx,to:dx,feed:300}],k:0,q:[],wait:0,begin:Date.now(),progress:Date.now(),back:true,key}
+ note(key.slice(5)+' · '+ 'XY'[i]+' '+dx+' mm')
+ pump();paint()
+}
+for(const key of Object.keys(dirs))$('#'+key).onclick=()=>jogKey(key)
+window.addEventListener('keydown',e=>{
+ if(center||origin||!Object.hasOwn(dirs,e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target?.tagName==='SELECT'||!$('#arm').checked)return
+ e.preventDefault()
+ if(e.repeat||held||!ready())return
+ held=e.key;repeatAt=Date.now()+380;jogKey(held)
+})
+window.addEventListener('keyup',e=>{if(e.key===held){held='';paint()}})
+$('#resetXY').onclick=()=>trace(true)
+$('#stepSize').onchange=()=>$('#stepSize').blur()
+for(const id of prefs){
+ const c=$('#'+id)
+ try{c.checked=localStorage.getItem('sonic25.'+id)==='1'}catch{}
+ c.onchange=()=>{
+ try{localStorage.setItem('sonic25.'+id,c.checked?'1':'0')}catch{}
+ home=null;trace(true);configure()
+ }
+}
+function note(s){$('#note').textContent=s}
+function log(s){const box=$('#log');box.textContent=(box.textContent+new Date().toLocaleTimeString('en-GB')+' '+s+'\n').split('\n').slice(-120).join('\n');box.scrollTop=box.scrollHeight}
+function trajectory(m,A,f,V,N){
+ // Quarter-cycle boundaries keep every reversal in the sampled path.
+ const n=4*Math.ceil(5/f),p=[0],steps=[]
+ let peak=0,acc=0,prev=0
+ for(let k=1;k<=n*N;k++){
+ const u=k/n,s=Math.sin(2*Math.PI*u),tri=2*Math.asin(s)/Math.PI
+ const round=Math.asin(.94*s)/Math.asin(.94),w=Math.sin(Math.PI*u/N)**2
+ const val=Math.round(A*[s,tri,round,s*(1-w)+tri*w][m]*100)/100
+ if(val===p.at(-1)&&k<n*N)continue
+ const dx=val-p.at(-1),dt=(k-(steps.at(-1)?.k||0))/(n*f)
+ const v=dx/dt
+ peak=Math.max(peak,Math.abs(v));acc=Math.max(acc,Math.abs(v-prev)/dt)
+ prev=v;p.push(val);steps.push({k,dx,to:val,dt})
+ }
+ // Stretch the whole time base to preserve the waveform under the feed cap.
+ const scale=Math.max(1,peak/V,Math.sqrt(acc/100))
+ let duration=0
+ for(const a of steps){a.dt*=scale;duration+=a.dt;a.t=duration;a.feed=Math.max(1,Math.floor(Math.abs(a.dx)*60/a.dt+1e-7))}
+ return {A,steps,duration,hz:f/scale,peak:peak/scale}
+}
+function configure(){
+ const vals=controls.map(c=>+c.value)
+ controls.forEach((c,i)=>c.previousElementSibling.textContent=vals[i]+[' mm',' Hz',' mm/s',''][i])
+ modes.forEach((b,i)=>b.classList.toggle('active',i===mode))
+ plan=trajectory(mode,...vals);samples=[];clock=preview=0
+ $('#summary').textContent=plan.hz.toFixed(2)+' Hz planned · '+plan.duration.toFixed(2)+' s · '+plan.peak.toFixed(2)+' mm/s peak'
+ $('#detail').textContent=['Smooth periodic motion.','Straight ramps with sharp reversals.','Rounded corners reduce abrupt velocity changes.','Sine to triangle and back, with continuous phase.'][mode]+' Timing stretches to respect the speed limit and a 100 mm/s² sampled acceleration estimate. Actual timing depends on DrawCore.'
+ paint();draw()
+}
+function draw(){
+ const g=ctx,X=t=>90+1460*t/Math.max(plan.duration,clock),Y=v=>185-143*v/plan.A
+ g.clearRect(0,0,1600,390);g.font='22px Tahoma';g.fillStyle='#555'
+ for(let j=-1;j<=1;j++){const y=Y(j*plan.A);g.fillText((j*plan.A).toFixed(1),15,y+7);g.fillStyle='#ddd';g.fillRect(90,y,1460,2);g.fillStyle='#555'}
+ for(let i=0;i<=4;i++){const t=i*Math.max(plan.duration,clock)/4;g.fillText(t.toFixed(1)+'s',X(t)-24,370)}
+ g.strokeStyle='#777';g.lineWidth=4;g.beginPath();g.moveTo(90,185)
+ for(const a of plan.steps)g.lineTo(X(a.t),Y(a.to))
+ g.stroke();g.fillStyle='#000'
+ for(const [t,v] of samples){g.beginPath();g.arc(X(t),Y(v),5,0,7);g.fill()}
+ if(clock){g.fillStyle='#11111188';g.fillRect(X(clock),14,3,326)}
+}
+function ready(){return verified&&!lock&&state==='Idle'&&Date.now()-last<500&&!job&&!preview&&!document.hidden}
+function paint(){
+ if(center&&(!verified||lock||!$('#arm').checked||Date.now()-last>500||!['Idle','Run'].includes(state)))endAuto()
+ $('#auto').disabled=!center&&(!analyser||!ready()||!!origin||!!held||!$('#arm').checked)
+
+ if(origin&&(!verified||lock||!$('#arm').checked||Date.now()-last>500||!['Idle','Run'].includes(state)))releaseDJ()
+ $('#route').disabled=!origin&&(!!center||!input||!seen||!ready()||held!==''||!$('#arm').checked)
+ $('#deck').disabled=!!origin
+ $('#stop').disabled=!center&&!origin&&!job&&!preview&&!held
+
+ const jogReady=!center&&!origin&&ready()&&$('#arm').checked&&!held
+ $('#mapping').textContent='Right → '+describe(0)+'    Up → '+describe(1)
+ for(const key of Object.keys(dirs)){
+ const button=$('#'+key);button.disabled=!jogReady;button.classList.toggle('lit',key===(job?.key||held))
+ }
+ for(const id of [...prefs,'stepSize'])$('#'+id).disabled=!!center||!!origin||!!job||!!preview||!!held
+ const ok=!held&&ready()&&$('#arm').checked,fresh=Date.now()-last<700
+ $('#state').textContent=preview?'Preview':!writer?'Offline':lock?'Locked':!verified?'Identifying':!fresh?'Waiting':job?job.stop?'Draining':'Streaming':state
+ $('#connect').disabled=opening||closing||!!job||!!preview
+ $('#connect').textContent=writer?'Disconnect':'Connect Plotter'
+ $('#arm').disabled=!verified||lock||!fresh||!!job
+ $('#run').disabled=!ok
+ $('#back').disabled=!ok||!home||Math.abs(pos[home.i]-home.x)>2.1||Math.abs(pos[home.i]-home.x)<.01
+ $('#preview').disabled=!!held||!!job
+ $('#preview').textContent=preview?'End Preview':'Preview Only'
+
+ for(const c of [...controls,...modes,$('#axis')])c.disabled=!!job||!!preview
+ all('output').forEach((o,i)=>o.textContent=fresh?pos[i]?.toFixed(3)??'—':'—')
+ $('#start').textContent=home?'Start  '+'XY'[home.i]+' '+home.x.toFixed(2)+' mm':'Start not set'
+ $('#queue').textContent=(job?.q.length||0)+' / 3'
+ $('#ack').textContent=latency===null?'—':latency+' ms'
+ $('#sent').textContent=count;$('#elapsed').textContent=clock.toFixed(2)+' s'
+}
+function stopStream(){
+ endAuto()
+ releaseDJ()
+ held=''
+ preview=0
+ if(job&&!job.stop){job.stop=true;job.drain=Date.now();note('Stream stopped. Waiting for sent moves to finish.')}
+ paint()
+}
+function fault(s){
+ held=''
+ if(job)send('!')
+ job=null;lock=true;$('#arm').checked=false;note(s+' Check the machine before reconnecting.');log('! '+s);paint()
+}
+async function send(s){
+ if(!writer)return
+ if(s!=='?')log('› '+s.trim())
+ try{await writer.write(new TextEncoder().encode(s))}catch(e){if(!closing)disconnect(e.message)}
+}
+function start(back){
+ if(!ready()||!$('#arm').checked)return
+ const mapped=mapAxis(Number($('#axis').value==='Y')),i=back?home.i:mapped.i,x=pos[i]
+ if(back&&Math.abs(home.x-x)>2.1)return
+ if(!back)home={i,x}
+ const steps=back?[{to:home.x-x,dx:home.x-x,feed:120}]:plan.steps.map(a=>({...a,to:a.to*mapped.sign,dx:a.dx*mapped.sign}))
+ job={i,x,steps,k:0,q:[],wait:0,begin:Date.now(),progress:Date.now(),back,sign:mapped.sign}
+ if(!back){samples=[];clock=0}
+ count=0;latency=null;note(back?'Returning to the test start.':'Streaming short relative moves. Press Esc to stop sending.')
+ pump();paint()
+}
+// One outstanding ACK. Never prefill beyond a reversal or three pending moves.
+function pump(){
+ const j=job
+ if(!j||j.stop||j.wait||j.q.length>=3||j.k>=j.steps.length||document.hidden||Date.now()-last>350)return
+ const a=j.steps[j.k]
+ if(j.q.length&&j.q.at(-1).dx*a.dx<0)return
+ j.k++;j.q.push(a);j.wait=Date.now();count++
+ send('G21G91G1'+'XY'[j.i]+Number(a.dx.toFixed(3))+'F'+a.feed+'\r')
+}
+function status(){
+ const j=job;if(!j)return
+ if(!['Idle','Run'].includes(state))return fault('Unexpected motion state '+state)
+ const v=pos[j.i]-j.x
+ if(!j.back){clock=(last-j.begin)/1000;samples.push([clock,v*j.sign]);draw()}
+ if(!j.back&&Math.abs(v)>plan.A+.05)return fault('Outside test range.')
+ while(j.q.length){
+ const a=j.q[0]
+ if((v-a.to)*Math.sign(a.dx)<-.004)break
+ j.q.shift();j.progress=last
+ }
+ if(!j.wait&&!j.q.length&&state==='Idle'&&(j.stop||j.k===j.steps.length)){
+ const expected=j.steps[j.k-1]?.to||0
+ if(Math.abs(v-expected)>.03)return fault('Unexpected final position.')
+ job=null;note(j.stop?'Stopped. Check the position before returning.':j.key?'Jog complete. Check the physical direction.':j.back?'Returned to start.':'Test complete. Check the reported trace against the planned curve.')
+ }else pump()
+}
+function line(s){
+ if(!s||closing)return
+ if(s.startsWith('<')){
+ const m=s.match(/^<([^|>]+).*?MPos:([-+\d.]+),([-+\d.]+),([-+\d.]+)/)
+ if(!m||!verified)return
+ const p=m.slice(2).map(Number);if(!p.every(Number.isFinite))return
+ if(state!==m[1]||p.join()!=pos.join())log('‹ '+s)
+ state=m[1];pos=p;last=Date.now();trace();if(!['Idle','Run'].includes(state))held=''
+ if(state==='Alarm')fault(s);else status()
+ }else{
+ log('‹ '+s)
+ if(/^DrawCore V/i.test(s)){
+ if(verified)return fault('Controller restarted.')
+ verified=true;note(s+' · Check axis clearance before enabling motion.');send('?')
+ }else if(/^ok$/i.test(s)&&job?.wait){
+ latency=Date.now()-job.wait;job.wait=0;pump()
+ }else if(/^(error|ALARM)/i.test(s))fault(s)
+ }
+ paint()
+}
+let loop
+async function listen(r){
+ const dec=new TextDecoder();let buf=''
+ try{while(!closing){
+ const {value,done}=await r.read();if(done)break
+ buf+=dec.decode(value,{stream:true});const lines=buf.split(/[\r\n]+/);buf=lines.pop()
+ lines.forEach(s=>line(s.trim()))
+ }}catch(e){log(e.message)}finally{r.releaseLock();reader=null;if(!closing)disconnect('USB connection lost.')}
+}
+async function disconnect(reason){
+ if(closing)return
+ closing=true;held='';job=null;verified=false;home=null;last=0;state='';pos=[];trace(true);$('#arm').checked=false;paint()
+ try{await reader?.cancel();await loop}catch{}
+ try{writer?.releaseLock()}catch{}writer=null
+ try{await port?.close()}catch{}port=null;closing=false;lock=false;note(reason);paint()
+}
+$('#connect').onclick=async()=>{
+ if(writer)return disconnect('Disconnected. The controller may remain in G91 relative mode.')
+ if(!navigator.serial)return note('Use desktop Chrome with Web Serial enabled.')
+ opening=true;paint()
+ try{
+ port=await navigator.serial.requestPort();await port.open({baudRate:115200})
+ writer=port.writable.getWriter();reader=port.readable.getReader();loop=listen(reader)
+ connected=Date.now();send('v\r');note('Checking DrawCore firmware…')
+ }catch(e){await disconnect('Port unavailable or selection canceled. Close other serial connections.')}
+ finally{opening=false;paint()}
+}
+function tick(){
+ const now=Date.now()
+ if(preview){clock=Math.min(plan.duration,(now-preview)/1000);if(clock>=plan.duration)preview=0;draw();paint()}
+ if(!writer||closing)return
+ if(now-(last||connected)>4500)return disconnect('No status response. Check USB and reconnect.')
+ if(!verified)return
+ if(held&&(now-last>500||document.hidden||!$('#arm').checked))held=''
+ if(held&&now>=repeatAt&&ready())jogKey(held)
+ if(job){
+ if(now-last>600||now-job.progress>2500||(job.wait&&now-job.wait>1000))return fault('Motion or reply timeout.')
+ pump()
+ }
+ if((center||origin)&&now-last>500)stopStream()
+ if(now-polled>=(job?50:220)){polled=now;send('?');if(now-last>700)paint()}
+}
+modes.forEach((b,i)=>b.onclick=()=>{mode=i;configure()})
+controls.forEach(c=>c.oninput=configure)
+$('#axis').onchange=()=>{$('#axis').blur();configure()}
+$('#run').onclick=()=>start(false)
+$('#back').onclick=()=>start(true)
+$('#arm').onchange=()=>{held='';paint()}
+$('#preview').onclick=()=>{if(preview)return stopStream();samples=[];clock=0;preview=Date.now();paint()}
+$('#stop').onclick=stopStream
+$('#clear').onclick=()=>$('#log').textContent=''
+window.addEventListener('keydown',e=>{if(e.key==='Escape')stopStream()})
+window.addEventListener('blur',stopStream)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopStream()})
+let midi,input,origin=null,seen=false,virtual=0,events=0,lastWheel=-Infinity
+function releaseDJ(){
+ if(!origin)return
+ origin=null
+ $('#route').classList.remove('active')
+ $('#route').textContent='Enable DJ Motion'
+ $('#live').textContent='Preview only · Jog wheel control released. Check clearance before enabling again.'
+}
+function resetDeck(){
+ releaseDJ();seen=false;virtual=events=0
+ $('#raw').textContent='Waiting for jog wheel input';$('#dot').style.left='50%';paint()
+}
+$('#deck').onchange=resetDeck
+$('#route').onclick=()=>{
+ if(origin)return stopStream()
+ if(!ready()||!input||!seen||held||!$('#arm').checked||performance.now()-lastWheel<300){
+ $('#live').textContent='Let the jog wheel stop, then press Enable again.';return
+ }
+ origin=pos.slice();$('#route').classList.add('active');$('#route').textContent='Stop DJ · Esc'
+ $('#live').textContent='Enabled · Gently turn the selected wheel. Moving right = '+describe(0);paint()
+}
+function receive(e){
+ const [status,cc,value]=e.data
+ if(status!==176+Number($('#deck').value)||![33,34,35].includes(cc)||!Number.isInteger(value)||value===64)return
+ const delta=value-64
+ lastWheel=performance.now()
+ virtual=Math.max(-50,Math.min(50,virtual+delta))
+ $('#dot').style.left=(50+virtual)+'%'
+ $('#raw').textContent=(delta>0?'→ ':'← ')+'CC '+cc+' · '+value+' · '+(++events)+' messages'
+ if(!seen){seen=true;paint()}
+ if(!origin||!ready()||!document.hasFocus()||lastWheel-e.timeStamp>120||Date.now()-last>350)return
+ const {i,sign}=mapAxis(0),next=pos[i]-origin[i]+Math.sign(delta)*sign*.5
+ if(Math.abs(next)>2.001){$('#live').textContent='Test limit reached · Turn the other way to come back';return}
+ $('#live').textContent='Enabled · Target '+ 'XY'[i]+' '+next.toFixed(2)+' mm'
+ jogKey(delta>0?'ArrowRight':'ArrowLeft',true)
+}
+function bindDJ(){
+ if(input)input.onmidimessage=null
+ resetDeck()
+ input=[...midi.inputs.values()].find(p=>p.state==='connected'&&/FLX.?4/i.test(p.name))
+ if(input)input.onmidimessage=receive
+ $('#device').textContent=input?input.name+' · MIDI connected. Gently turn the selected wheel to test.':'No FLX4 found. Check the USB data cable.'
+ paint()
+}
+$('#midi').onclick=async()=>{
+ try{
+ midi=await navigator.requestMIDIAccess()
+ midi.onstatechange=bindDJ;bindDJ()
+ }catch(err){$('#device').textContent='Allow MIDI access in Chrome. '+err.message}
+}
+let center=null,stream,ac,analyser,timeData,spectrum,phase=0,env=0,history4=[],prevTime=0,lastMove=0
+function endAuto(){
+ center=null
+ $('#auto').textContent='Start Auto';$('#auto').classList.remove('active')
+}
+$('#auto').onclick=()=>{
+ if(center)return stopStream()
+ if(!analyser||!ready()||origin||held||!$('#arm').checked)return
+ center=pos.slice();phase=env=0
+ $('#auto').textContent='Stop Auto · Esc';$('#auto').classList.add('active');paint()
+}
+function closeAudio(msg){
+ if(center)stopStream()
+ stream?.getTracks().forEach(t=>t.stop());stream=null
+ ac?.close();ac=analyser=null
+ $('#listen').textContent='Connect Audio';$('#source').disabled=false;$('#audioState').textContent=msg
+ $('#power').value=-90;$('#readout').textContent='Preview only';paint()
+}
+$('#listen').onclick=async()=>{
+ if(stream)return closeAudio('Disconnected')
+ const btn=$('#listen');btn.disabled=true;$('#source').disabled=true
+ try{
+ const system=$('#source').value==='system'
+ ac=new AudioContext();await ac.resume()
+ stream=system?await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include'}):await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+ if(!stream.getAudioTracks().length)throw Error('No audio track · turn on Share audio or use the microphone')
+ const current=stream
+ for(const t of stream.getTracks())t.onended=()=>{if(current===stream)closeAudio('Input ended')}
+ analyser=ac.createAnalyser();analyser.fftSize=4096;analyser.smoothingTimeConstant=.35
+ ac.createMediaStreamSource(stream).connect(analyser)
+ timeData=new Float32Array(analyser.fftSize);spectrum=new Float32Array(analyser.frequencyBinCount)
+ btn.textContent='Disconnect Audio';phase=env=0;history4=[];paint()
+ }catch(e){closeAudio(e.message)}finally{btn.disabled=false}
+}
+function follow(target){
+ if(!center||!ready()||!document.hasFocus()||Date.now()-last>350||performance.now()-lastMove<65)return
+ const {i,sign}=mapAxis(0),off=pos[i]-center[i]
+ if(Math.abs(off)>2.03)return stopStream()
+ const dx=Number(Math.max(-.25,Math.min(.25,target*sign-off)).toFixed(3))
+ if(Math.abs(dx)<.025||Math.abs(off+dx)>2.001)return
+ lastMove=performance.now();home=null
+ job={i,x:pos[i],steps:[{dx,to:dx,feed:240}],k:0,q:[],wait:0,begin:Date.now(),progress:Date.now(),back:true,key:'Audio'}
+ pump();paint()
+}
+function audioTick(){
+ if(!analyser)return
+ const now=performance.now(),dt=Math.min(.1,(now-prevTime)/1000)
+ if(center&&(now-prevTime>400||ac.state!=='running'||stream.getAudioTracks()[0].muted))stopStream()
+ prevTime=now
+ analyser.getFloatTimeDomainData(timeData);analyser.getFloatFrequencyData(spectrum)
+ let sum=0
+ for(const x of timeData)sum+=x*x
+ const db=10*Math.log10(sum/timeData.length+1e-10),f=$('#feature').selectedIndex
+ const band=[[40,180],null,[250,2000],[2000,8000]][f]
+ let level=db
+ if(band){
+ let energy=0
+ const width=ac.sampleRate/analyser.fftSize
+ for(let k=Math.ceil(band[0]/width);k<=band[1]/width&&k<spectrum.length;k++)energy+=10**(spectrum[k]/10)
+ level=10*Math.log10(energy+1e-10)
+ }
+ const gate=+$('#gate').value,on=db>gate&&ac.state==='running'&&!stream.getAudioTracks()[0].muted
+ const amount=f===4?1:Math.min(1,Math.max(0,(level-gate+6)/Math.max(15,-gate-6)))
+ env+=((on?amount:0)-env)*(1-Math.exp(-dt/.14))
+ if(on)phase+=dt*+$('#rate').value*2*Math.PI
+ const s=Math.sin(phase),tri=2*Math.asin(s)/Math.PI,w=Math.sin(phase/8)**2
+ const target=env*+$('#extent').value*[s,Math.cos(phase),tri,Math.asin(.94*s)/Math.asin(.94),s*(1-w)+tri*w][$('#shape').selectedIndex]
+ if(on)follow(target)
+ $('#power').value=db;$('#audioState').textContent=(on?'Sound ':'Silent ')+db.toFixed(0)+' dBFS'
+ $('#readout').textContent=(center?'Auto':'Preview')+' · '+(on?target.toFixed(2)+' mm':'Pause')
+ const {i,sign}=mapAxis(0)
+ history4.push([now,on?target:null,center?(pos[i]-center[i])*sign:null])
+ while(history4[0][0]<now-8000)history4.shift()
+ const g=$('#signal').getContext('2d')
+ g.clearRect(0,0,1200,240);g.fillStyle='#405474'
+ for(let x=0;x<1200;x+=150)g.fillRect(x,0,1,240)
+ g.fillRect(0,120,1200,2)
+ for(let j=1;j<=2;j++){
+ g.beginPath();g.strokeStyle=j===1?'#65edbe':'white';g.lineWidth=j===1?4:2
+ let pen=false
+ for(const row of history4){
+ if(row[j]===null){pen=false;continue}
+ const x=1200-(now-row[0])*.15,y=120-row[j]*52
+ if(pen)g.lineTo(x,y);else g.moveTo(x,y)
+ pen=true
+ }
+ g.stroke()
+ }
+}
+setInterval(audioTick,40)
+
+trace(true);configure();setInterval(tick,10)
+</script></html>

@@ -1,0 +1,236 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonic Record · Keyboard &amp; Mouse</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5f2;color:#202325;margin:0;font:15px Tahoma,sans-serif}main{max-width:980px;margin:auto;padding:32px 20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}small,b,pre,output{font:13px Tahoma,sans-serif}small{letter-spacing:1px}h1{font-size:32px;letter-spacing:-1px;margin:6px 0}h2{font-size:17px;margin:0 0 16px}section{background:white;border:1px solid #dedfdc;border-radius:18px;padding:20px;margin-top:14px}button,select{color:inherit;background:#f1f2ef;border:1px solid transparent;border-radius:10px;font:inherit;padding:11px 15px;cursor:pointer}button:hover:enabled{border-color:#6569df}button:active:enabled{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}#connect,.accent{background:#4944bf;color:white}#hold{background:#ffdfd8;color:#93290d}#state{background:#eae9ff;color:#4540ad;border-radius:30px;padding:8px 14px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pos{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0}output{font-size:clamp(16px,3vw,30px);display:block;margin-top:4px}.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:305px;margin:14px auto}.pad button{height:54px;font:600 16px Tahoma,sans-serif}.pad button:first-child,.pad button:last-child{grid-column:2}.pad button:nth-child(2){grid-column:1}p{color:#61656b;font-size:13px;line-height:1.6;margin:10px 0 0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}pre{height:143px;overflow:auto;background:#20232b;color:#d9efe2;padding:14px;line-height:1.65;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}#note{color:#453fa0}label{display:block;margin-top:14px;font-size:14px}input{accent-color:#4944bf}@media(max-width:680px){.cols{display:block}main{padding:16px 10px}section{padding:14px}}
+output,pre,b{font-variant-numeric:tabular-nums}.pad button{padding:8px}.pair button{padding:11px 5px}#surface{position:relative;height:220px;margin:16px 0;border:1px solid #dcdcef;border-radius:12px;touch-action:none;user-select:none;cursor:crosshair;background:linear-gradient(#4944bf44,#4944bf44) center/100% 1px no-repeat,linear-gradient(#4944bf44,#4944bf44) center/1px 100% no-repeat,radial-gradient(#c9c9dc 1px,transparent 1px) center/20px 20px,#f8f8ff}
+#surface i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none}
+#actual{width:12px;height:12px;background:#4944bf}
+#goal{width:23px;height:23px;border:2px solid #ec753f}
+#surface span{position:absolute;left:12px;top:10px;color:#4944bf;font-size:13px;pointer-events:none}
+#surface.active{border-color:#4944bf;background-color:#eeedff}
+#surface.locked{opacity:.62;cursor:default}
+#track h2{margin:0}#track select{max-width:100%}
+</style>
+<main><header><div><small>SONIC RECORD / V.02.1</small><h1>Keyboard &amp; Mouse</h1></div><div class="row"><b id="state">Offline</b><button id="connect">Connect Plotter</button></div></header>
+<section><div class="row"><small>MACHINE POSITION / mm</small><div><button id="hold" disabled>Pause</button> <button id="resume" disabled>Resume</button></div></div>
+<div class="pos"><div>X<output>—</output></div><div>Y<output>—</output></div><div>Z<output>—</output></div></div>
+<p id="note" role="status">In desktop Chrome, select usbmodem201912341. Connecting only checks the firmware version and machine status.</p>
+<label><input type="checkbox" id="arm" disabled> Enable jogging for this connection. My hands and the travel path are clear.</label>
+<p>The controller reports position but cannot detect collisions. Remove the pen and jog once to check direction. Pause holds motion without cutting power.</p></section>
+<section><div class="row"><h2 style="margin:0">Keyboard Jog</h2><select aria-label="Step size" id="step"><option>0.5 mm</option><option selected>1 mm</option><option>2 mm</option><option>5 mm</option></select></div>
+<p>← X−　→ X+　↑ Y+　↓ Y−　Tap for one step or hold to repeat. Keyboard travel is not limited to the mouse grid. Esc cancels further steps.</p>
+<div class="row" style="margin-top:14px"><b id="startpos">Waiting for position</b><div><button id="saveStart" disabled>Set Start</button> <button class="accent" id="back" disabled>Return to Start</button></div></div>
+<p>Start defaults to the first XY reading. Raise the pen and check the straight path before returning. Z stays unchanged. The last step can finish after cancellation.</p></section>
+<section id="track"><div class="row"><h2>Mouse Tracking</h2><div class="row"><select id="axis" aria-label="Tracking axes"><option value="X">X only</option><option value="Y">Y only</option><option value="XY">XY plane</option></select><button class="accent" id="center">Set Center</button></div></div>
+<p>Leave 5 mm of clearance on both sides of each active axis. Enable jogging and set the current position as center. Hold and drag inside the grid. Right is +X and up is +Y.</p>
+<div id="surface"><span id="hint">Tracking off</span><i id="goal"></i><i id="actual"></i></div>
+<div class="row"><small>±5 mm · 40 px per mm</small><b id="delta">No center set</b></div>
+<p>The dot shows reported position and the ring shows the target. Release, leave the grid or press Esc to stop sending moves. The last step can finish. Jogging X or Y clears the center.</p></section>
+<div class="cols"><section><div class="row"><h2>01 XY Jog</h2></div>
+<div class="pad"><button data-dir="Y1">Y +</button><button data-dir="X-1">X −</button><button id="refresh">Refresh</button><button data-dir="X1">X +</button><button data-dir="Y-1">Y −</button></div>
+<p>Each click moves one step at 5 mm/s along the indicated machine axis.</p></section>
+<section><h2>02 Pen Height</h2><div class="pair"><button data-dir="Z-1">Z − 0.2 mm</button><button data-dir="Z1">Z + 0.2 mm</button></div>
+<div class="pair"><button data-save="up">Save Up Position</button><button data-save="down">Save Down Position</button><button class="accent" data-go="up">Pen Up</button><button class="accent" data-go="down">Pen Down</button></div>
+<b id="marks"></b><p>Check the Z direction before fitting the pen. Save the down position when the tip just touches the paper. Raise it 0.1–3 mm and save the up position. Both settings reset on disconnect.</p></section></div>
+<section><div class="row"><small>SERIAL MONITOR / 115200</small><button id="clear">Clear Log</button></div><pre id="log"></pre><p>› Sent · ‹ Received · Moves use G21 / G91. The controller may stay in relative mode after disconnecting.</p></section></main>
+<script>
+const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s),enc=new TextEncoder()
+let port,reader,writer,reading,verified=false,state='',pos=[],busy=null,timer,last=0,marks={},opening=false,closing=false,pending=false
+function log(s){let box=$('#log');box.textContent=(box.textContent+new Date().toLocaleTimeString('en-GB')+' '+s+'\n').split('\n').slice(-180).join('\n');box.scrollTop=box.scrollHeight}
+function note(s){$('#note').textContent=s}
+let origin=null, drag=null, target=null
+const grid=$('#surface')
+let startXY=null,returning=false,held='',repeatAt=0
+const arrows={ArrowLeft:'X-1',ArrowRight:'X1',ArrowUp:'Y1',ArrowDown:'Y-1'}
+function cancelAuto(){
+ held='';returning=false
+}
+function canJog(){
+ return verified&&$('#arm').checked&&!pending&&!document.hidden&&Date.now()-last<1500&&state==='Idle'&&!busy&&!drag
+}
+function keyMove(){
+ const dir=arrows[held]
+ if(dir&&canJog()&&!returning)jog(dir[0],Number(dir.slice(1))*parseFloat($('#step').value))
+}
+window.addEventListener('keydown',e=>{
+ if(!arrows[e.key]||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target?.tagName==='SELECT'||e.target?.isContentEditable)return
+ if(!$('#arm').checked)return
+ e.preventDefault()
+ if(e.repeat||held||!canJog()||returning)return
+ held=e.key;repeatAt=Date.now()+360;keyMove()
+})
+window.addEventListener('keyup',e=>{if(e.key===held){held='';paint()}})
+$('#step').onchange=()=>$('#step').blur()
+$('#saveStart').onclick=()=>{if(canJog()&&!returning&&!held){startXY=pos.slice(0,2);paint()}}
+$('#back').onclick=()=>{
+ if(returning){cancelAuto();paint();return}
+ if(!startXY||!canJog()||held)return
+ stopTrack(true);returning=true;advance();paint()
+}
+function advance(){
+ if(!canJog())return
+ if(held&&Date.now()>=repeatAt){keyMove();return}
+ if(!returning||!startXY)return
+ const d=startXY.map((v,i)=>v-pos[i]),len=Math.hypot(...d)
+ if(len<.035){returning=false;note('Back at the saved XY position.');return}
+ const step=d.map(v=>Number((v*Math.min(1,2/len)).toFixed(3)))
+ busy={end:step.map((v,i)=>pos[i]+v),start:Date.now(),ack:false}
+ send('G21G91G1'+step.map((v,i)=>v?'XY'[i]+v:'').join('')+'F300\r')
+}
+function stopTrack(reset=false){
+ drag=null;target=null
+ if(reset)origin=null
+}
+function drawTrack(move){
+ if(!verified||!$('#arm').checked||Date.now()-last>=2000||!['Idle','Run'].includes(state)||pending)stopTrack(true)
+ $('#center').disabled=!move||!!drag
+ $('#axis').disabled=!!drag||!!busy
+ const d=origin?[pos[0]-origin[0],pos[1]-origin[1]]:[0,0]
+ if(origin&&d.some(v=>Math.abs(v)>5.04)){stopTrack(true);note('Outside tracking range. Check clearance and set a new center.')}
+ grid.className=drag?'active':origin?'':'locked'
+ $('#hint').textContent=drag?'Tracking':origin?'Hold and drag':'Tracking off'
+ $('#delta').textContent=origin?'X '+d[0].toFixed(2)+' mm   /   Y '+d[1].toFixed(2)+' mm':'No center set'
+ for(const [id,v] of [['#actual',d],['#goal',target||d]]){
+ const dot=$(id);dot.hidden=!origin
+ dot.style.left=(50+v[0]*9)+'%';dot.style.top=(50-v[1]*9)+'%'
+ }
+}
+$('#center').onclick=()=>{origin=pos.slice(0,2);paint()}
+$('#axis').onchange=()=>{$('#axis').blur();stopTrack(true);paint()}
+grid.onpointerdown=e=>{
+ if(returning||held||e.button!==0||!origin||busy||drag||pending||state!=='Idle'||Date.now()-last>=2000||!$('#arm').checked)return
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:origin.map((v,i)=>pos[i]-v)}
+ target=drag.d.slice();paint()
+}
+const clamp=v=>Math.max(-5,Math.min(5,v))
+grid.onpointermove=e=>{
+ if(!drag||e.pointerId!==drag.id)return
+ if(!(e.buttons&1))return release()
+ const axis=$('#axis').value
+ target=[clamp(drag.d[0]+(axis.includes('X')?(e.clientX-drag.x)/40:0)),clamp(drag.d[1]+(axis.includes('Y')?(drag.y-e.clientY)/40:0))]
+ drawTrack()
+}
+function release(){cancelAuto();stopTrack();paint()}
+grid.onpointerup=grid.onpointerleave=grid.onpointercancel=()=>{if(drag)release()}
+window.addEventListener('blur',release)
+window.addEventListener('keydown',e=>{if(e.key==='Escape')release()})
+document.addEventListener('visibilitychange',release)
+function follow(){
+ if(!drag||!origin||!target||document.hidden||!verified||!$('#arm').checked||Date.now()-last>1000)return
+ if(busy||pending||state!=='Idle')return
+ const delta=target.map((v,i)=>origin[i]+v-pos[i])
+ const distance=Math.hypot(...delta)
+ if(distance<.045)return
+ const step=delta.map(v=>Math.round(v*Math.min(1,.48/distance)*100)/100)
+ const end=step.map((v,i)=>pos[i]+v)
+ if(end.some((v,i)=>Math.abs(v-origin[i])>5.006))return release()
+ busy={end,start:Date.now(),ack:false}
+ paint()
+ send('G21G91G1'+step.map((v,i)=>v?'XY'[i]+v:'').join('')+'F300\r')
+}
+function paint(){
+ const fresh=Date.now()-last<2000, ready=verified&&fresh&&state==='Idle'&&!busy&&!pending,move=ready&&$('#arm').checked
+ if(!fresh||!verified||!$('#arm').checked||pending||!['Idle','Run'].includes(state))cancelAuto()
+ $('#startpos').textContent=startXY?'Start   X '+startXY[0].toFixed(2)+'   Y '+startXY[1].toFixed(2)+' mm':'Waiting for position'
+ $('#saveStart').disabled=!move||!!drag||returning||!!held
+ $('#back').disabled=!returning&&(!move||!!drag||!startXY||!!held)
+ $('#back').textContent=returning?'Cancel Return':'Return to Start'
+ drawTrack(move&&!held&&!returning)
+ $('#state').textContent=!writer?'Offline':!verified?'Identifying':!fresh?'Waiting for status':busy?'Moving':state
+ $('#connect').textContent=writer?'Disconnect':'Connect Plotter'
+ $('#connect').disabled=opening||closing
+ $('#arm').disabled=!verified||!fresh
+ $('#refresh').disabled=!verified
+ $('#hold').disabled=!verified||(!busy&&state==='Idle')
+ $('#resume').disabled=!(verified&&fresh&&state.startsWith('Hold')&&$('#arm').checked&&!pending)
+ all('[data-dir]').forEach(b=>b.disabled=returning||!!held||!!drag||!move)
+ all('[data-save]').forEach(b=>b.disabled=returning||!!held||!!drag||!ready)
+ const gap=Math.abs(marks.up-marks.down)
+ all('[data-go]').forEach(b=>b.disabled=returning||!!held||!!drag||!(move&&gap>=.099&&gap<=3.001&&Math.abs(marks[b.dataset.go]-pos[2])<=3.001))
+ $('#marks').textContent='UP '+(marks.up?.toFixed(3)??'—')+'   /   DOWN '+(marks.down?.toFixed(3)??'—')
+ all('output').forEach((o,i)=>o.textContent=fresh?pos[i]?.toFixed(3)??'—':'—')
+}
+async function send(s,quiet=false){
+ if(!writer)return
+ if(!quiet)log('› '+s.trim())
+ try{await writer.write(enc.encode(s))}catch(e){fail(e.message)}
+}
+function fail(s){note(s);log('! '+s);closePort()}
+function query(show=false){if(!verified)return;if(show)log('› ?');send('?',true)}
+function line(s){
+ if(!s||closing)return
+ if(s.startsWith('<')){
+ const m=s.match(/^<([^|>]+).*?MPos:([-+\d.]+),([-+\d.]+),([-+\d.]+)/)
+ if(!verified||!m)return
+ const p=m.slice(2).map(Number);if(!p.every(Number.isFinite))return
+ if(state!==m[1]||p.join()!=pos.join()||busy)log('‹ '+s)
+ state=m[1];pos=p;last=Date.now()
+ if(!startXY)startXY=p.slice(0,2)
+ if(state.startsWith('Hold')||(!busy&&state==='Idle'))pending=false
+ if(busy&&state==='Idle'&&busy.ack&&!pending){
+ if(busy.end?busy.end.every((v,i)=>Math.abs(pos[i]-v)<.035):Math.abs(pos[busy.i]-busy.target)<.035){busy=null;if(!drag&&!returning&&!held)note('The controller reports the target position. Check the actual movement.')}
+ else if(last-busy.start>2500)fault('Target position not reached. Check the carriage position.')
+ }
+ if(state==='Alarm')fault(s)
+ }else{
+ log('‹ '+s)
+ if(/^DrawCore V/i.test(s)){
+ if(verified){fail('Controller restarted. Reconnect and recalibrate.');return}
+ verified=true;note(s+' · Check clearance, then enable jogging.');query(true)
+ }else if(/^ok$/i.test(s)&&busy){busy.ack=true;query()}
+ else if(/^(error|ALARM)/i.test(s))fault(s)
+ }
+ paint()
+}
+function fault(s){busy=null;marks={};$('#arm').checked=false;note(s+' Jogging disabled.');paint()}
+async function readLoop(){
+ let buf='',dec=new TextDecoder()
+ try{while(true){const {value,done}=await reader.read();if(done)break
+ buf+=dec.decode(value,{stream:true});let lines=buf.split(/[\r\n]+/);buf=lines.pop();lines.forEach(x=>line(x.trim()))
+ }}catch(e){log('! '+e.message)}finally{reader.releaseLock();reader=null;if(!closing)fail('Serial connection lost. Check the USB cable.')}
+}
+async function closePort(){
+ if(closing)return;closing=true;clearInterval(timer);startXY=null;verified=false;busy=null;pending=false;marks={};last=0;state='';pos=[];$('#arm').checked=false;paint()
+ try{await reader?.cancel();await reading}catch{}
+ try{writer?.releaseLock()}catch{}writer=null
+ try{await port?.close()}catch{}port=null;closing=false;paint()
+}
+$('#connect').onclick=async()=>{
+ if(writer){note('Disconnected. Previously sent moves may still run.');return closePort()}
+ if(!navigator.serial)return note('Open this page in desktop Chrome.')
+ opening=true;paint()
+ try{
+ port=await navigator.serial.requestPort();await port.open({baudRate:115200})
+ writer=port.writable.getWriter();reader=port.readable.getReader();reading=readLoop()
+ let started=Date.now();note('Reading DrawCore version…');send('v\r')
+ let poll=0
+ timer=setInterval(()=>{
+ let now=Date.now()
+ if(!verified){if(now-started>4500)fail('No DrawCore version received. Check the port and reconnect.');return}
+ if(now-(last||started)>5000){fail('Status request timed out. Disconnected.');return}
+ if(last&&now-last>1000&&drag)release()
+ if(last&&now-last>1000)cancelAuto()
+ if(busy&&now-busy.start>7000&&!state.startsWith('Hold'))fault('Motion confirmation timed out.')
+ if(drag||busy||now-poll>=240){query();poll=now}
+ follow();advance();paint()
+ },60)
+ }catch(e){fail(e.name==='NotFoundError'?'Port selection canceled.':'Cannot open port. Close any screen session using this port. '+e.message)}
+ finally{opening=false;paint()}
+}
+function jog(axis,d){
+ if(!verified||busy||pending||state!=='Idle'||Date.now()-last>=2000||!$('#arm').checked)return
+ const i='XYZ'.indexOf(axis);d=Number(d.toFixed(3))
+ if(!d||Math.abs(d)>(i===2?3.001:5))return
+ if(i<2)stopTrack(true)
+ busy={i,target:pos[i]+d,start:Date.now(),ack:false};paint();note('Waiting for motion confirmation…')
+ send('G21G91G1'+axis+d+'F'+(i===2?60:300)+'\r')
+}
+all('[data-dir]').forEach(b=>b.onclick=()=>{const a=b.dataset.dir;jog(a[0],Number(a.slice(1))*(a[0]==='Z'?.2:parseFloat($('#step').value)))})
+all('[data-save]').forEach(b=>b.onclick=()=>{marks[b.dataset.save]=pos[2];paint()})
+all('[data-go]').forEach(b=>b.onclick=()=>jog('Z',marks[b.dataset.go]-pos[2]))
+$('#hold').onclick=()=>{pending=true;send('!');note('Pause requested. Check machine status.');paint()}
+$('#resume').onclick=()=>{if(busy)busy.start=Date.now();send('~')}
+$('#refresh').onclick=()=>{log('Current MPos '+pos.join(', '));query(true)}
+$('#arm').onchange=paint;$('#clear').onclick=()=>$('#log').textContent=''
+paint()
+</script></html>

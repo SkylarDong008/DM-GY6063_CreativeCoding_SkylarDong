@@ -1,0 +1,118 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonic Record · Manual Control</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5f2;color:#202325;margin:0;font:15px Tahoma,sans-serif}main{max-width:980px;margin:auto;padding:32px 20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}small,b,pre,output{font:13px Tahoma,sans-serif}small{letter-spacing:1px}h1{font-size:32px;letter-spacing:-1px;margin:6px 0}h2{font-size:17px;margin:0 0 16px}section{background:white;border:1px solid #dedfdc;border-radius:18px;padding:20px;margin-top:14px}button,select{color:inherit;background:#f1f2ef;border:1px solid transparent;border-radius:10px;font:inherit;padding:11px 15px;cursor:pointer}button:hover:enabled{border-color:#6569df}button:active:enabled{transform:scale(.97)}button:disabled{opacity:.45;cursor:default}#connect,.accent{background:#4944bf;color:white}#hold{background:#ffdfd8;color:#93290d}#state{background:#eae9ff;color:#4540ad;border-radius:30px;padding:8px 14px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pos{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0}output{font-size:clamp(16px,3vw,30px);display:block;margin-top:4px}.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:305px;margin:14px auto}.pad button{height:54px;font:600 16px Tahoma,sans-serif}.pad button:first-child,.pad button:last-child{grid-column:2}.pad button:nth-child(2){grid-column:1}p{color:#61656b;font-size:13px;line-height:1.6;margin:10px 0 0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}pre{height:143px;overflow:auto;background:#20232b;color:#d9efe2;padding:14px;line-height:1.65;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}#note{color:#453fa0}label{display:block;margin-top:14px;font-size:14px}input{accent-color:#4944bf}@media(max-width:680px){.cols{display:block}main{padding:16px 10px}section{padding:14px}}
+output,pre,b{font-variant-numeric:tabular-nums}.pad button{padding:8px}.pair button{padding:11px 5px}</style>
+<main><header><div><small>SONIC RECORD / V.01</small><h1>Manual Control</h1></div><div class="row"><b id="state">Offline</b><button id="connect">Connect Plotter</button></div></header>
+<section><div class="row"><small>MACHINE POSITION / mm</small><div><button id="hold" disabled>Pause</button> <button id="resume" disabled>Resume</button></div></div>
+<div class="pos"><div>X<output>—</output></div><div>Y<output>—</output></div><div>Z<output>—</output></div></div>
+<p id="note" role="status">In desktop Chrome, select usbmodem201912341. Connecting only checks the firmware version and machine status.</p>
+<label><input type="checkbox" id="arm" disabled> Enable jogging. My hands are clear and the carriage has room to move.</label>
+<p>The controller reports position but cannot detect collisions. Remove the pen and jog once to check direction. Pause holds motion without cutting power.</p></section>
+<div class="cols"><section><div class="row"><h2>01 XY Jog</h2><select aria-label="Step size" id="step"><option>0.5 mm</option><option selected>1 mm</option><option>2 mm</option><option>5 mm</option></select></div>
+<div class="pad"><button data-dir="Y1">Y +</button><button data-dir="X-1">X −</button><button id="refresh">Refresh</button><button data-dir="X1">X +</button><button data-dir="Y-1">Y −</button></div>
+<p>Each click moves one step at 5 mm/s along the indicated machine axis.</p></section>
+<section><h2>02 Pen Height</h2><div class="pair"><button data-dir="Z-1">Z − 0.2 mm</button><button data-dir="Z1">Z + 0.2 mm</button></div>
+<div class="pair"><button data-save="up">Save Up Position</button><button data-save="down">Save Down Position</button><button class="accent" data-go="up">Pen Up</button><button class="accent" data-go="down">Pen Down</button></div>
+<b id="marks"></b><p>Check the Z direction before fitting the pen. Save the down position when the tip just touches the paper. Raise it 0.1–3 mm and save the up position. Both settings reset on disconnect.</p></section></div>
+<section><div class="row"><small>SERIAL MONITOR / 115200</small><button id="clear">Clear Log</button></div><pre id="log"></pre><p>› Sent · ‹ Received · Moves use G21 / G91. The controller may stay in relative mode after disconnecting.</p></section></main>
+<script>
+const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s),enc=new TextEncoder()
+let port,reader,writer,reading,verified=false,state='',pos=[],busy=null,timer,last=0,marks={},opening=false,closing=false,pending=false
+function log(s){let box=$('#log');box.textContent=(box.textContent+new Date().toLocaleTimeString('en-GB')+' '+s+'\n').split('\n').slice(-180).join('\n');box.scrollTop=box.scrollHeight}
+function note(s){$('#note').textContent=s}
+function paint(){
+ const fresh=Date.now()-last<2000, ready=verified&&fresh&&state==='Idle'&&!busy&&!pending,move=ready&&$('#arm').checked
+ $('#state').textContent=!writer?'Offline':!verified?'Identifying':!fresh?'Waiting for status':busy?'Moving':state
+ $('#connect').textContent=writer?'Disconnect':'Connect Plotter'
+ $('#connect').disabled=opening||closing
+ $('#arm').disabled=!verified||!fresh
+ $('#refresh').disabled=!verified
+ $('#hold').disabled=!verified||(!busy&&state==='Idle')
+ $('#resume').disabled=!(verified&&fresh&&state.startsWith('Hold')&&$('#arm').checked&&!pending)
+ all('[data-dir]').forEach(b=>b.disabled=!move)
+ all('[data-save]').forEach(b=>b.disabled=!ready)
+ const gap=Math.abs(marks.up-marks.down)
+ all('[data-go]').forEach(b=>b.disabled=!(move&&gap>=.099&&gap<=3.001&&Math.abs(marks[b.dataset.go]-pos[2])<=3.001))
+ $('#marks').textContent='UP '+(marks.up?.toFixed(3)??'—')+'   /   DOWN '+(marks.down?.toFixed(3)??'—')
+ all('output').forEach((o,i)=>o.textContent=fresh?pos[i]?.toFixed(3)??'—':'—')
+}
+async function send(s,quiet=false){
+ if(!writer)return
+ if(!quiet)log('› '+s.trim())
+ try{await writer.write(enc.encode(s))}catch(e){fail(e.message)}
+}
+function fail(s){note(s);log('! '+s);closePort()}
+function query(show=false){if(!verified)return;if(show)log('› ?');send('?',true)}
+function line(s){
+ if(!s||closing)return
+ if(s.startsWith('<')){
+ const m=s.match(/^<([^|>]+).*?MPos:([-+\d.]+),([-+\d.]+),([-+\d.]+)/)
+ if(!verified||!m)return
+ const p=m.slice(2).map(Number);if(!p.every(Number.isFinite))return
+ if(state!==m[1]||p.join()!=pos.join()||busy)log('‹ '+s)
+ state=m[1];pos=p;last=Date.now()
+ if(state.startsWith('Hold')||(!busy&&state==='Idle'))pending=false
+ if(busy&&state==='Idle'&&busy.ack&&!pending){
+ if(Math.abs(pos[busy.i]-busy.target)<.035){busy=null;note('The controller reports the target position. Check the actual movement.')}
+ else if(last-busy.start>2500)fault('Target position not reached. Check the carriage position.')
+ }
+ if(state==='Alarm')fault(s)
+ }else{
+ log('‹ '+s)
+ if(/^DrawCore V/i.test(s)){
+ if(verified){fail('Controller restarted. Reconnect and recalibrate.');return}
+ verified=true;note(s+' · Check clearance, then enable jogging.');query(true)
+ }else if(/^ok$/i.test(s)&&busy){busy.ack=true;query()}
+ else if(/^(error|ALARM)/i.test(s))fault(s)
+ }
+ paint()
+}
+function fault(s){busy=null;marks={};$('#arm').checked=false;note(s+' Jogging disabled.');paint()}
+async function readLoop(){
+ let buf='',dec=new TextDecoder()
+ try{while(true){const {value,done}=await reader.read();if(done)break
+ buf+=dec.decode(value,{stream:true});let lines=buf.split(/[\r\n]+/);buf=lines.pop();lines.forEach(x=>line(x.trim()))
+ }}catch(e){log('! '+e.message)}finally{reader.releaseLock();reader=null;if(!closing)fail('Serial connection lost. Check the USB cable.')}
+}
+async function closePort(){
+ if(closing)return;closing=true;clearInterval(timer);verified=false;busy=null;pending=false;marks={};last=0;state='';pos=[];$('#arm').checked=false;paint()
+ try{await reader?.cancel();await reading}catch{}
+ try{writer?.releaseLock()}catch{}writer=null
+ try{await port?.close()}catch{}port=null;closing=false;paint()
+}
+$('#connect').onclick=async()=>{
+ if(writer){note('Disconnected. Previously sent moves may still run.');return closePort()}
+ if(!navigator.serial)return note('Open this page in desktop Chrome.')
+ opening=true;paint()
+ try{
+ port=await navigator.serial.requestPort();await port.open({baudRate:115200})
+ writer=port.writable.getWriter();reader=port.readable.getReader();reading=readLoop()
+ let started=Date.now();note('Reading DrawCore version…');send('v\r')
+ timer=setInterval(()=>{
+ let now=Date.now()
+ if(!verified){if(now-started>4500)fail('No DrawCore version received. Check the port and reconnect.');return}
+ if(now-(last||started)>5000){fail('Status request timed out. Disconnected.');return}
+ if(last&&now-last>2000)$('#arm').checked=false
+ if(busy&&now-busy.start>7000&&!state.startsWith('Hold'))fault('Motion confirmation timed out.')
+ query();paint()
+ },250)
+ }catch(e){fail(e.name==='NotFoundError'?'Port selection canceled.':'Cannot open port. Close any screen session using this port. '+e.message)}
+ finally{opening=false;paint()}
+}
+function jog(axis,d){
+ if(!verified||busy||pending||state!=='Idle'||Date.now()-last>=2000||!$('#arm').checked)return
+ const i='XYZ'.indexOf(axis);d=Number(d.toFixed(3))
+ if(!d||Math.abs(d)>(i===2?3.001:5))return
+ busy={i,target:pos[i]+d,start:Date.now(),ack:false};paint();note('Waiting for motion confirmation…')
+ send('G21G91G1'+axis+d+'F'+(i===2?60:300)+'\r')
+}
+all('[data-dir]').forEach(b=>b.onclick=()=>{const a=b.dataset.dir;jog(a[0],Number(a.slice(1))*(a[0]==='Z'?.2:parseFloat($('#step').value)))})
+all('[data-save]').forEach(b=>b.onclick=()=>{marks[b.dataset.save]=pos[2];paint()})
+all('[data-go]').forEach(b=>b.onclick=()=>jog('Z',marks[b.dataset.go]-pos[2]))
+$('#hold').onclick=()=>{pending=true;send('!');note('Pause requested. Check machine status.');paint()}
+$('#resume').onclick=()=>{if(busy)busy.start=Date.now();send('~')}
+$('#refresh').onclick=()=>{log('Current MPos '+pos.join(', '));query(true)}
+$('#arm').onchange=paint;$('#clear').onclick=()=>$('#log').textContent=''
+paint()
+</script></html>

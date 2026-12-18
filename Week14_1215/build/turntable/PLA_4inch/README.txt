@@ -1,0 +1,7 @@
+4-inch square PLA sliding turntable (prototype for light, horizontal loads; not yet printed)
+In Bambu Studio, import Both_PLA_4in.3mf, or import the two STLs in Print separately, one of each; do not duplicate them. Assembly.step is for assembly reference only.
+Suggested settings: 0.4 mm nozzle, 0.2 mm layer height, 4 walls, 5 top and 5 bottom layers, 25% infill, 100% scale, no supports. Base plate with its raised ring facing up; rotating plate flat. Check the slicer preview first.
+Clean burrs from the holes and contact faces. Fit the center hole of part 02 over the center ring of part 01. Turn it by hand first, then test at low speed. It is held together by gravity and comes apart if turned over, so lift it from the bottom. Do not fasten it with screws through both plates: there is only 1.6 mm between the sliding faces, and no fastener may touch the other plate.
+Units: mm. Each plate is 101.6 x 101.6; assembled height 8.0; center through-hole 54.86; 0.4 guide clearance per side. Swing diameter 143.69, plus extra room for assembly.
+Base plate: large-hole spacing 89.69, small-hole spacing 74.61. Top plate: large-hole spacing 80.98, small-hole spacing 69.85. Hole diameters 3.97 / 2.39. Hole positions follow the Triangle 4C; not yet test-fitted with real hardware.
+Sliding friction may cause the belt to slip. Torque, load and lifespan are untested. If it jams, stop and inspect immediately.

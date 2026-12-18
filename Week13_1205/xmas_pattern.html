@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Xmas Pattern — p5.js</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  canvas{display:block}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
+</head>
+<body>
+<script>
+/* =====================================================================
+   XMAS PATTERN — a tree made of little starbursts, snowflakes, flowers, orbs
+   mouseX  -> colour (hue of the whole palette slides around the colour wheel)
+   mouseY  -> number of spokes / sides of every shape (top = 3, bottom = 14)
+   click   -> new random layout        S -> save PNG        SPACE -> pause spin
+   ===================================================================== */
+
+const COUNT = 120;          // how many shapes in the tree
+const TREE_TOP = 0.07;      // tree apex  (fraction of canvas height)
+const TREE_BOTTOM = 0.86;   // tree base
+const TREE_HALF_W = 0.40;   // half-width of the base (fraction of canvas width)
+
+let items = [];
+let sparks = [];
+let spin = true;
+
+function setup() {
+  const s = min(windowWidth, windowHeight);
+  createCanvas(s, s);
+  colorMode(HSB, 360, 100, 100, 1);
+  strokeCap(ROUND);
+  strokeJoin(ROUND);
+  makeLayout();
+  makeSparks();
+}
+
+function windowResized() {
+  const s = min(windowWidth, windowHeight);
+  resizeCanvas(s, s);
+  makeLayout();
+  makeSparks();
+}
+
+/* ---------- layout ---------- */
+function makeLayout() {
+  items = [];
+  const types = ['burst', 'burst', 'snow', 'snow', 'flower', 'star', 'orb', 'dot', 'dot', 'dot'];
+
+  // the big white burst at the top of the tree
+  items.push({
+    type: 'burst', x: width * 0.5, y: height * TREE_TOP + height * 0.05,
+    r: width * 0.075, k: -1, rot: random(TWO_PI), spd: 0.004, extra: 0, ends: true
+  });
+
+  let tries = 0;
+  while (items.length < COUNT && tries < 6000) {
+    tries++;
+    const t = pow(random(), 0.85);                       // 0 = top, 1 = bottom
+    const y = height * (TREE_TOP + 0.08 + t * (TREE_BOTTOM - TREE_TOP - 0.08));
+    const halfW = width * TREE_HALF_W * (0.12 + t * 0.88);
+    const x = width * 0.5 + random(-halfW, halfW) * random(0.35, 1);
+    const type = random(types);
+    let r = width * random(0.008, 0.026);
+    if (type !== 'dot' && random() < 0.28) r *= random(1.6, 2.4);   // some big ones
+    if (type === 'orb') r *= 1.4;
+
+    // loose spacing: don't pile big shapes on top of each other
+    let ok = true;
+    for (const o of items) {
+      if (dist(x, y, o.x, o.y) < (r + o.r) * 0.62) { ok = false; break; }
+    }
+    if (!ok) continue;
+
+    items.push({
+      type, x, y, r,
+      k: floor(random(6)),                 // which colour slot of the palette
+      rot: random(TWO_PI),
+      spd: random(0.004, 0.02) * (random() < 0.5 ? -1 : 1),
+      extra: floor(random(3)),             // small per-shape variation in n
+      ends: random() < 0.5
+    });
+  }
+}
+
+function makeSparks() {
+  sparks = [];
+  for (let i = 0; i < 70; i++) {
+    sparks.push({ x: random(width), y: random(height), s: random(3, 9), ph: random(TWO_PI) });
+  }
+}
+
+/* ---------- draw ---------- */
+function draw() {
+  background(240, 60, 4);
+
+  // thin olive frame like the reference
+  noFill(); stroke(65, 40, 38, 0.8); strokeWeight(1.5);
+  rect(width * 0.018, width * 0.018, width * 0.964, height * 0.964);
+
+  // faint twinkling plus-shaped sparkles
+  for (const p of sparks) {
+    const a = 0.10 + 0.14 * (0.5 + 0.5 * sin(frameCount * 0.03 + p.ph));
+    stroke(230, 30, 90, a); strokeWeight(1);
+    line(p.x - p.s, p.y, p.x + p.s, p.y);
+    line(p.x, p.y - p.s, p.x, p.y + p.s);
+  }
+
+  // === the two mouse controls ===
+  const baseHue = map(constrain(mouseX, 0, width), 0, width, 0, 360);
+  const nBase = floor(map(constrain(mouseY, 0, height), 0, height, 3, 14.99));
+
+  for (const it of items) {
+    if (spin) it.rot += it.spd;
+    const n = nBase + it.extra;                       // spokes / sides for this shape
+    const col = it.k < 0 ? color(0, 0, 100) : slot(baseHue, it.k);
+    push();
+    translate(it.x, it.y);
+    rotate(it.rot);
+    const breathe = 1 + 0.06 * sin(frameCount * 0.04 + it.x * 0.05);
+    scale(breathe);
+    if      (it.type === 'burst')  burst(it.r, n, col, it.ends);
+    else if (it.type === 'snow')   snow(it.r, n, col);
+    else if (it.type === 'flower') flower(it.r, n, col);
+    else if (it.type === 'star')   starPoly(it.r, n, col);
+    else if (it.type === 'orb')    orb(it.r, baseHue, it.k);
+    else                           dot(it.r * 0.55, col);
+    pop();
+  }
+
+  trunk();
+  hint(baseHue, nBase);
+}
+
+/* palette: 6 colour slots spread around the wheel from the mouseX hue */
+function slot(h, k) {
+  if (k === 5) return color(0, 0, 100);                      // white accent
+  const off = [0, 55, 170, 215, 300][k];
+  return color((h + off) % 360, 70, 100);
+}
+
+/* ---------- the shapes ---------- */
+// thick rounded spokes, optional dot at the tips
+function burst(r, n, col, ends) {
+  stroke(col); strokeWeight(max(1.5, r * 0.13));
+  for (let i = 0; i < n; i++) {
+    const a = TWO_PI * i / n;
+    line(cos(a) * r * 0.12, sin(a) * r * 0.12, cos(a) * r, sin(a) * r);
+  }
+  if (ends) {
+    noStroke(); fill(col);
+    for (let i = 0; i < n; i++) { const a = TWO_PI * i / n; circle(cos(a) * r * 1.08, sin(a) * r * 1.08, r * 0.22); }
+  }
+  noStroke(); fill(0, 0, 100); circle(0, 0, r * 0.2);
+}
+
+// snowflake: n arms, each with a pair of little side branches
+function snow(r, n, col) {
+  stroke(col); strokeWeight(max(1, r * 0.07)); noFill();
+  for (let i = 0; i < n; i++) {
+    push(); rotate(TWO_PI * i / n);
+    line(0, 0, r, 0);
+    for (const f of [0.45, 0.72]) {
+      const bx = r * f, bl = r * 0.34 * (1.15 - f);
+      line(bx, 0, bx + bl * cos(0.75), bl * sin(0.75));
+      line(bx, 0, bx + bl * cos(-0.75), bl * sin(-0.75));
+    }
+    pop();
+  }
+}
+
+// flower: n translucent petals around a centre
+function flower(r, n, col) {
+  noStroke();
+  const c = color(hue(col), saturation(col) * 0.7, brightness(col), 0.55);
+  for (let i = 0; i < n; i++) {
+    push(); rotate(TWO_PI * i / n);
+    fill(c); ellipse(r * 0.55, 0, r * 0.95, r * 0.55);
+    pop();
+  }
+  fill(hue(col), 25, 100, 0.95); circle(0, 0, r * 0.45);
+  fill(hue(col), 90, 100); circle(0, 0, r * 0.2);
+}
+
+// outlined star polygon with n points
+function starPoly(r, n, col) {
+  noFill(); stroke(col); strokeWeight(max(1.5, r * 0.1));
+  beginShape();
+  for (let i = 0; i < n * 2; i++) {
+    const a = PI * i / n, rr = i % 2 === 0 ? r : r * 0.42;
+    vertex(cos(a) * rr, sin(a) * rr);
+  }
+  endShape(CLOSE);
+}
+
+// glossy ball
+function orb(r, h, k) {
+  noStroke();
+  fill((h + [0, 55, 170, 215, 300, 20][k % 6]) % 360, 65, 100, 0.95);
+  circle(0, 0, r * 2);
+  fill(0, 0, 100, 0.55); ellipse(-r * 0.3, -r * 0.35, r * 0.7, r * 0.45);
+}
+
+function dot(r, col) { noStroke(); fill(col); circle(0, 0, r * 2); }
+
+/* trunk: a lilac rounded rectangle with a highlight strip */
+function trunk() {
+  const w = width * 0.052, h = height * 0.085;
+  const x = width * 0.5 - w / 2, y = height * TREE_BOTTOM + height * 0.01;
+  noStroke(); fill(275, 40, 100); rect(x, y, w, h, 2);
+  fill(275, 15, 100, 0.8); rect(x + w * 0.1, y + h * 0.05, w * 0.1, h * 0.9, 2);
+}
+
+/* tiny readout so you can see what the mouse is doing */
+function hint(h, n) {
+  noStroke(); fill(0, 0, 100, 0.45);
+  textFont('Tahoma, Verdana, sans-serif'); textSize(max(10, width * 0.014)); textAlign(LEFT, BOTTOM);
+  text('mouseX  hue ' + round(h) + '°    mouseY  spokes ' + n + '    click = new layout', width * 0.035, height * 0.965);
+}
+
+function mousePressed() { makeLayout(); }
+function keyPressed() {
+  if (key === 's' || key === 'S') saveCanvas('xmas_pattern', 'png');
+  if (key === ' ') spin = !spin;
+}
+</script>
+</body>
+</html>

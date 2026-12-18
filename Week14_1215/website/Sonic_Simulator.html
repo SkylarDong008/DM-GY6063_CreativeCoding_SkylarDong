@@ -1,0 +1,202 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonic Record / Path Simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#192927;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--ink:#153b38;--red:#af3a20;--line:#d9ddd4}main{max-width:1480px;margin:auto;padding:20px 3vw 48px}header,.row,nav,.between{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #abb5ac;padding-bottom:16px}header strong{font:600 24px Georgia;letter-spacing:-1px}small,aside,output,.mono{font:12px ui-monospace,monospace;letter-spacing:.03em}small,aside,p{color:#586963}aside{line-height:1.7}header i{display:inline-block;vertical-align:middle;width:31px;height:31px;border-radius:50%;margin-right:10px;background:repeating-radial-gradient(circle,#e85934 0 2px,transparent 2px 4px)}
+h1{font-size:clamp(21px,2.4vw,32px);font-weight:600;letter-spacing:-.04em;margin:19px 0}button,input,select{font:inherit;color:inherit;accent-color:var(--ink)}button,select,input[type=number]{border:1px solid #cdd4cb;background:#fffefa;border-radius:6px;padding:8px 10px}button,select{cursor:pointer}button:hover,button:focus-visible{border-color:#173b38}button:disabled{opacity:.45;cursor:default}.primary,.on{background:var(--ink);color:white;border-color:var(--ink)}nav{justify-content:flex-start;margin-bottom:15px;gap:6px}nav button{font-size:13px;padding:9px 13px}
+.layout{display:grid;grid-template-columns:minmax(280px,305px) minmax(0,1fr);gap:16px;align-items:start}.box,.sheet{background:#fffefa;border:1px solid var(--line);border-radius:12px;overflow:hidden}.section{padding:16px 18px}.section+.section{border-top:1px solid var(--line)}h2{font-size:15px;margin:0 0 12px}h2 span{font:12px ui-monospace,monospace;color:var(--red);margin-right:10px}label{display:block}label.field{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px;margin-top:10px}input[type=range]{width:100%;margin:3px 0;grid-column:1/-1;height:15px}input[type=number]{width:78px;padding:4px 5px;text-align:right;font:13px ui-monospace,monospace}select{max-width:100%;font-size:13px}p{font-size:13px;line-height:1.65;margin:8px 0 0}.plates{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}figure{margin:0;background:#fffefa;padding:14px}figcaption{display:flex;justify-content:space-between;align-items:center;gap:4px;font-weight:600}figcaption small{font-size:11px}canvas{display:block;width:100%;height:auto}figure canvas{max-width:55vh;margin:auto}.stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);padding:14px 0}.stats>div{padding:0 16px;border-right:1px solid var(--line)}.stats div:last-child{border:none}.stats b{display:block;font:500 clamp(18px,2.1vw,30px) ui-monospace,monospace;letter-spacing:-.06em;margin-top:6px}.play{display:flex;align-items:center;gap:14px;padding:10px 16px;border-top:1px solid var(--line)}.play input{flex:1;min-width:40px}.play button{white-space:nowrap}.match{background:#e4eee6;padding:15px 18px;border-radius:10px;margin:12px 0}.match.warn{background:#f9e7db}.match b{font-size:15px}.match p{color:#30433e}#apply{font-size:13px}details{margin:12px 0 0}summary{cursor:pointer;font-weight:550}details label{display:flex;align-items:center;justify-content:space-between;margin:10px 0}.knobs{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.red{color:var(--red)}.section .row h2{margin:0}.hint{font-size:12px}.plot{margin:14px 0}.plot canvas{height:94px}.tag{color:#12664f;background:#e3ede4;padding:6px 10px;border-radius:99px;font-size:12px}
+@media(max-width:920px){.layout{grid-template-columns:250px minmax(0,1fr)}.stats{grid-template-columns:1fr 1fr;gap:10px}.knobs{grid-template-columns:1fr 1fr}figure{padding:8px}figcaption small{display:none}}@media(max-width:720px){.layout{display:flex;flex-direction:column}.layout>*{width:100%}.layout article{order:-1}.play{gap:6px;padding:8px}.play select{max-width:74px}.row h1{margin-bottom:6px}.stats>div{padding:0 10px}header small{display:none}figure{font-size:12px}.stats b{font-size:20px}}
+</style>
+<main><header><strong><i></i>Sonic Record　<small>STUDIO / 01</small></strong><div class="row"><span class="tag">Simulation only · no machine output</span><button id="reset">Reset</button><button class="primary" id="save">Export prediction PNG</button></div></header>
+<div class="row"><h1>Matching turntable and pen speeds</h1><small id="calStatus">Example values · not measured yet</small></div>
+<nav id="presets"></nav>
+<div class="layout"><div class="box">
+<div class="section"><h2><span>01</span>Turntable and paper</h2><div id="paper"></div>
+<details open><summary>Calibrate speed with a stopwatch</summary><label>Time <input id="rev" type="number" min="1" max="100" value="3"> revolutions, seconds <input id="secs" type="number" min="0.1" step=".1" placeholder="measured"></label><button id="measure">Convert and apply RPM</button><p id="measureNote">Mark the edge of the paper and time it once the speed is steady. Use the paper's speed, not the motor's 40 RPM rating.</p></details></div>
+<div class="section"><h2><span>02</span>Pen carriage · radial Y axis</h2>
+<select id="engine" aria-label="Motion mode"><option value="fixed">V0.2 · Fixed sine (continuous sound)</option><option value="dj">V0.4 · FLX4 knobs</option><option value="free">Design study · custom wave</option></select>
+<div id="pen"></div>
+<details open><summary>Measured carriage period</summary><label>One full round trip / s<input id="period" type="number" placeholder="optional" min=".1" max="300" step=".01"></label><p>One round trip = leave one end and return to it. When filled in, it is used for the prediction; changing motion settings clears it.</p></details>
+<details><summary>Mechanical error and mounting</summary><div id="hardware"></div><p>Offset is the perpendicular distance from the rail line to the center. Segment interval includes controller wait time; the larger it is, the lower the usable pen speed.</p></details></div>
+<div class="section"><h2><span>03</span>Target pattern</h2><div id="design"></div><p>The target petal count is used to work out the paper speed. A non-integer ratio shifts the petals on every revolution.</p></div>
+</div>
+<article><div class="sheet">
+<div class="stats"><div><small>Paper revolution / s</small><b id="rotation"></b></div><div><small>Pen round trip / s</small><b id="cycle"></b></div><div><small>Round trips / revolution</small><b id="ratio"></b></div><div><small>Total time / min</small><b id="minutes"></b></div></div>
+<div class="plates"><figure><figcaption>01　Ideal path<small>Target frequency</small></figcaption><canvas id="ideal" width="1400" height="1400"></canvas></figure><figure><figcaption>02　Physical prediction<small>Speed limit and real line width</small></figcaption><canvas id="actual" width="1400" height="1400"></canvas></figure></div>
+<div class="play"><button class="primary" id="play">▶ Redraw</button><input aria-label="Drawing progress" id="progress" type="range" min="0" max="1000" value="1000"><output id="counter"></output><select id="tempo" aria-label="Preview speed"><option>1×</option><option>10×</option><option selected>60×</option><option>120×</option></select></div>
+</div>
+<div class="match" id="match"><div class="row"><b id="headline"></b><button id="apply">Apply suggested speed</button></div><p id="diagnosis"></p><p id="alert" style="color:#943821"></p><p id="inverse"></p></div>
+<div class="box section plot"><div class="row"><h2>First two revolutions · radial pen position</h2><small>Grey　target　 /　 <span class="red">Orange　prediction</span></small></div><canvas id="trace" width="1600" height="190"></canvas><aside id="speedNote"></aside></div>
+<div class="box section"><div class="row"><h2>FLX4　gesture study</h2><div><select id="deck" aria-label="Channel"><option>CH 1</option><option>CH 2</option></select> <button id="midi">Connect MIDI</button></div></div><div class="knobs" id="dj"></div><p id="midiNote">Drag the sliders or turn the knobs on a connected Pioneer controller to recalculate the whole drawing. MIDI is read only; no motion commands are sent.</p></div>
+<details class="box section"><summary>Model assumptions and limits</summary><p>The paper turns at a constant speed and the pen moves in a straight line. The angle per second is 2π × RPM / 60. The ideal plot uses the requested frequency; the predicted plot uses the measured or speed-limited period and limits each step. The pen starts from the center radius, and line width is drawn in millimeters. With an offset, the real distance from the line to the center is used.</p>
+<p>The fixed-sine and DJ modes reuse V05.7's sine planning, its 100 mm/s² acceleration estimate, the speed limit and the 0.45 mm segment model. Gestures are a static snapshot; no live song is received. Design studies such as the two-layer and spiral patterns are not in the machine control page yet. The model does not predict USB dropouts, real acceleration, mechanical slip, pen pressure or ink bleed. Measure again if the hardware setup changes. Every speed suggestion has to be set by hand on the physical turntable.</p></details>
+</article></div></main>
+<script>
+const $=id=>document.getElementById(id),P=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const defs={
+paper:[['rpm','Paper speed · RPM',.1,40,.001,1.27],['turns','Revolutions to draw',1,80,1,26],['diam','Paper diameter · mm',100,360,1,200],['width','Line width · mm',.05,3,.05,.2]],
+pen:[['radius','Center radius · mm',10,160,1,65],['stroke','Total travel · mm',2,80,1,40],['speed','Speed limit · mm/s',2,24,1,16],['hz','Requested frequency · Hz',.02,1,.001,.5]],
+hardware:[['offset','Offset · mm',0,60,.5,0],['lag','Segment interval · ms',0,150,1,0]],
+design:[['lobes','Target petals',1,20,1,6],['shift','Extra phase per revolution · °',0,90,.1,13.8]],
+dj:[['cfx','CFX · shape',0,100,1,50],['low','LOW · depth',0,100,1,50],['mid','MID · offset',0,100,1,50],['hi','HI · ripples',0,100,1,50]]}
+const fields=Object.values(defs).flat(),v={},config={},defaults={}
+let style=0,cal=false,frame=0,dirty=0,model,playing=false,startTime=0,startPercent=0,source,access
+const names=['01　Offset six petals','02　Two-layer moiré','03　Spiral ripple','04　Morphing petals','05　DJ input']
+function preset(i){
+ style=i;$('engine').value=i===0?'fixed':i===4?'dj':'free'
+ $('engine').options[2].textContent=i>0&&i<4?'Design study · '+names[i].slice(3):'Design study · custom wave'
+ $('period').value='';refresh()
+}
+names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>preset(i);$('presets').append(b)})
+$('engine').onchange=()=>preset($('engine').selectedIndex===0?0:$('engine').selectedIndex===1?4:1)
+function set(k,x){
+ const [,name,min,max,step]=config[k]
+ v[k]=clamp(+x,min,max);$(k).value=v[k];$('r'+k).value=v[k]
+}
+for(const [group,list] of Object.entries(defs))for(const d of list){
+ const [k,name,min,max,step,base]=d;config[k]=d;defaults[k]=base
+ const l=document.createElement('label');l.className='field';l.innerHTML=name+'<input aria-label="'+name+'" type="number" id="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'"><input aria-label="'+name+' slider" id="r'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'">'
+ $(group).append(l);set(k,base)
+ function change(x){set(k,step===1?Math.round(x):x);if(k==='rpm'){cal=false;$('measureNote').textContent='Simulation speed adjusted by hand.'}if(['speed','hz','stroke','lag'].includes(k)||group==='dj'&&style!==4)$('period').value='';if(group==='dj'){style=4;$('engine').value='dj'}refresh()}
+ $(k).onchange=()=>change($(k).value||v[k]);$('r'+k).oninput=e=>change(e.target.value)
+}
+function plannedHz(){
+ const n=4*Math.ceil(5/v.hz),dt=1/(n*v.hz)
+ let x=0,prev=0,peak=0,acc=0,last=0
+ for(let i=1;i<=4*n;i++){
+  const next=Math.round(50*v.stroke*Math.sin(P*i/n))/100
+  if(x===next&&i<4*n)continue
+  const span=(i-last)*dt,vel=(next-x)/span
+  peak=Math.max(peak,Math.abs(vel));acc=Math.max(acc,Math.abs(vel-prev)/span)
+  x=next;prev=vel;last=i
+ }
+ return v.hz/Math.max(1,peak/v.speed,Math.sqrt(acc/100))
+}
+function wave(p,q){
+ const s=Math.sin(p)
+ if(style===1)return q<.5?s:Math.sin(p+P*(q-.5)*1.25+.23)
+ if(style===2)return .42*s+1.16*(q-.5)
+ if(style===3)return s*(.28+.72*Math.sin(Math.PI*q)**2)
+ if(style!==4)return s
+ const c=v.cfx/50-1,l=v.low/100,depth=.15+.7*Math.min(1,2*l)+.15*Math.max(0,2*l-1),offset=(v.mid/100-.5)*.5,h=(v.hi/100-.5)*.32
+ const fx=c<0?2*Math.asin(s)/Math.PI:Math.tanh(2.6*s)/Math.tanh(2.6)
+ return offset+depth*(1-Math.abs(offset))*(s+(fx-s)*Math.abs(c)+h*Math.sin(5*p))/(1+Math.abs(h))
+}
+function simulate(){
+ const period=+$('period').value,measured=period>=.1&&period<=300
+ const hz=measured?1/period:plannedHz(),r=60/v.rpm,total=v.turns*r,A=v.stroke/2
+ const eff=v.lag?Math.min(v.speed,450/v.lag):v.speed
+ const ratio=hz*r,goal=v.lobes+v.shift/360,rec=60*hz/goal
+ const steps=Math.min(350000,Math.ceil(Math.max(800*v.turns,total*48*Math.max(v.hz,hz),total*12)))
+ const dt=total/steps,ideal=new Float64Array(steps+1),actual=new Float64Array(steps+1)
+ let x=0,peak=0,minX=Infinity,maxX=-Infinity,out=0,sat=0
+ for(let i=0;i<=steps;i++){
+  const q=i/steps,t=q*total
+  ideal[i]=A*wave(P*v.hz*t,q)
+  if(i)peak=Math.max(peak,Math.abs(ideal[i]-ideal[i-1])/dt)
+  const dest=A*wave(P*hz*t,q),err=dest-x
+  if(i){if(Math.abs(err)>eff*dt+.0001)sat++;x+=clamp(err,-eff*dt,eff*dt)}
+  actual[i]=x;minX=Math.min(minX,x);maxX=Math.max(maxX,x)
+  if(Math.hypot(v.radius+x,v.offset)+v.width/2>v.diam/2)out++
+ }
+ return {total,r,hz,ratio,rec,steps,ideal,actual,peak,minX,maxX,out,sat,eff,measured}
+}
+function plate(canvas,path,percent,color,clean=false){
+ const g=canvas.getContext('2d'),w=canvas.width,scale=w*.945/v.diam
+ g.setTransform(1,0,0,1,0,0);g.fillStyle=clean?'#ffffff':'#fffefa';g.fillRect(0,0,w,w)
+ g.save();g.translate(w/2,w/2);g.scale(scale,scale)
+ g.beginPath();g.arc(0,0,v.diam/2,0,P)
+ if(!clean){g.strokeStyle='#cad3cf';g.lineWidth=w/1000/scale;g.stroke()}
+ g.clip()
+ if(!clean){
+ g.fillStyle='#9eaca8';g.beginPath();g.arc(0,0,v.diam*.004,0,P);g.fill()
+ }
+ const last=Math.floor(model.steps*percent),inc=P*v.turns/model.steps
+ g.lineJoin='round';g.lineCap='round';g.strokeStyle=color;g.lineWidth=v.width
+ const stride=Math.max(1,Math.floor(model.steps/Math.max(v.turns*1100,model.total*Math.max(v.hz,model.hz)*64)))
+ g.beginPath()
+ for(let i=0;i<=last;){
+  const t=i*inc,r=v.radius+path[i],sin=Math.sin(t),cos=Math.cos(t)
+  g.lineTo(r*sin+v.offset*cos,-r*cos+v.offset*sin)
+  if(i===last)break
+  i=Math.min(i+stride,last)
+ }
+ g.stroke();g.restore()
+}
+function plot(){
+ const g=$('trace').getContext('2d'),n=Math.floor(model.steps*Math.min(1,2/v.turns))
+ g.clearRect(0,0,1600,190);g.strokeStyle='#dfddd5';g.lineWidth=2
+ g.beginPath();g.moveTo(0,95);g.lineTo(1600,95);g.moveTo(800,0);g.lineTo(800,190);g.stroke()
+ for(const [p,c] of [[model.ideal,'#aaa9a3'],[model.actual,'#c84929']]){
+  g.beginPath();g.strokeStyle=c;g.lineWidth=3
+  for(let i=0;i<=n;i++)g.lineTo(i/n*1600,95-164*p[i]/v.stroke)
+  g.stroke()
+ }
+}
+function draw(percent){
+ plate($('ideal'),model.ideal,percent,'#354e4b')
+ plate($('actual'),model.actual,percent,'#122f47')
+ $('counter').textContent=(v.turns*percent).toFixed(1)+' / '+v.turns+' revolutions'
+}
+function refresh(){
+ if(dirty)return
+ dirty=requestAnimationFrame(()=>{
+ dirty=0;model=simulate()
+ const m=model
+ Array.from($('presets').children).forEach((b,i)=>b.classList.toggle('on',style===i))
+ $('calStatus').textContent=(cal?'RPM from stopwatch':'RPM manual / example')+'　·　'+(m.measured?'measured round trip':'estimated round trip')
+ $('rotation').textContent=m.r.toFixed(2);$('cycle').textContent=(1/m.hz).toFixed(2)
+ $('ratio').textContent=m.ratio.toFixed(3);$('minutes').textContent=(m.total/60).toFixed(1)
+ const delta=(m.ratio-Math.round(m.ratio))*360
+ let repeat=0
+ for(let j=1;j<v.turns;j++)if(Math.abs(m.ratio*j-Math.round(m.ratio*j))*P*v.stroke/2<v.width){repeat=j;break}
+ const warn=m.out||m.sat>m.steps*.1||m.ratio<1||repeat&&style===0
+ $('match').classList.toggle('warn',!!warn)
+ $('headline').textContent='Target '+v.lobes+' petals · try '+m.rec.toFixed(3)+' RPM'
+ $('apply').disabled=m.rec<.1||m.rec>40
+ $('diagnosis').textContent='Phase shift per revolution ≈ '+delta.toFixed(1)+'°, predicted travel '+(m.maxX-m.minX).toFixed(1)+' mm. '+(m.ratio<1?'The paper finishes a revolution before the pen completes one round trip. ':repeat&&(style===0||style===4)?'May retrace about every '+repeat+' revolutions. ':'')+'Suggested speed assumes '+(v.lobes+v.shift/360).toFixed(3)+' round trips per revolution; the physical speed controller must be able to reach it.'
+ $('alert').textContent=[m.out?'Warning: part of the predicted drawing leaves the paper and is clipped.':'',v.radius<v.stroke/2?'The pen may cross the center.':'',m.sat/m.steps>.1?'The predicted path is limited by pen speed and may be distorted.':'',m.total*Math.max(v.hz,m.hz)>7000?'Long preview is downsampled; details are approximate.':'',m.peak>v.speed?'Requested speed exceeds the limit, so the two plots differ.':''].filter(Boolean).join(' ')
+ const goal=v.lobes+v.shift/360,needed=v.rpm*goal/60,cap=Math.min(m.eff/(Math.PI*needed),200/(P*needed)**2)
+ const possible=[80,60,40,30,20,10,4,2].find(x=>x<=cap)
+ $('inverse').textContent='At '+v.rpm+' RPM, '+v.lobes+' petals need a sine of '+needed.toFixed(3)+' Hz, peak '+(Math.PI*v.stroke*needed).toFixed(1)+' mm/s. '+(needed>1?'Beyond the control page\'s frequency range: slow the paper down.':!possible?'Beyond the pen speed or acceleration estimate: slow the paper down.':'From pen speed and acceleration, total travel can be about '+cap.toFixed(1)+' mm at most; start with ≤ '+possible+' mm.')+' Sine estimate only; check the real period.'
+ $('speedNote').textContent='Target peak '+m.peak.toFixed(1)+' mm/s　·　usable limit '+m.eff.toFixed(1)+' mm/s　·　speed-limited share '+(100*m.sat/m.steps).toFixed(1)+'%'
+ plot();if(!playing)$('progress').value=1000;draw(+$('progress').value/1000)
+ })
+}
+function stop(){playing=false;cancelAnimationFrame(frame);$('play').textContent='▶ Redraw'}
+function animate(t){
+ if(!playing)return
+ const p=Math.min(1,startPercent+(t-startTime)*parseFloat($('tempo').value)/(1000*model.total))
+ $('progress').value=p*1000;draw(p)
+ if(p>=1)stop();else frame=requestAnimationFrame(animate)
+}
+function run(){startPercent=+$('progress').value/1000;if(startPercent===1)startPercent=0;startTime=performance.now();playing=true;$('play').textContent='Ⅱ Pause';frame=requestAnimationFrame(animate)}
+$('play').onclick=()=>playing?stop():run()
+$('progress').oninput=()=>{stop();draw(+$('progress').value/1000)}
+$('tempo').onchange=()=>{if(playing){stop();run()}}
+$('period').onchange=()=>{if(!$('period').checkValidity())$('period').value='';refresh()}
+$('measure').onclick=()=>{
+ const x=60*+$('rev').value/+$('secs').value
+ if(!Number.isInteger(+$('rev').value)||!$('rev').checkValidity()||!(x>=.1&&x<=40)){ $('measureNote').textContent='Check the revolutions and seconds; speed must be 0.1–40 RPM.';return}
+ cal=true;set('rpm',+x.toFixed(3));$('measureNote').textContent='Applied '+v.rpm+' RPM.';refresh()
+}
+$('apply').onclick=()=>{cal=false;set('rpm',+model.rec.toFixed(3));$('measureNote').textContent='Suggested value applied (simulation only).';refresh()}
+$('reset').onclick=()=>{stop();cal=false;for(const k in defaults)set(k,defaults[k]);$('secs').value='';$('rev').value=3;$('measureNote').textContent='Time it once the speed is steady.';preset(0)}
+$('save').onclick=()=>{const c=document.createElement('canvas');c.width=c.height=3000;plate(c,model.actual,+$('progress').value/1000,'#122f47',true)
+ c.toBlob(blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Sonic-'+v.rpm+'rpm-'+v.width+'mm.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)})}
+const knobs=['cfx','low','mid','hi']
+function connect(){
+ if(source)source.onmidimessage=null
+ source=[...access.inputs.values()].find(p=>/flx.?4/i.test(p.name)&&p.state==='connected')
+ $('midiNote').textContent=source?'Connected '+source.name+' · Turn the knobs to update the simulation.':'No FLX4 found. You can still drag the sliders.'
+ if(!source)return
+ source.onmidimessage=e=>{
+ const [st,cc,val]=e.data,d=$('deck').selectedIndex
+ if(val==null)return
+ const i=st===182&&cc===23+d?0:st===176+d?[-1,15,11,7].indexOf(cc):-1
+ if(i<0)return
+ set(knobs[i],Math.round(val*100/127));if(style!==4)preset(4);else refresh()
+ }
+}
+$('midi').onclick=async()=>{try{access=await navigator.requestMIDIAccess();access.onstatechange=connect;connect()}catch(e){$('midiNote').textContent='MIDI not connected. Allow access in Chrome or use the sliders.'}}
+refresh()
+</script></html>

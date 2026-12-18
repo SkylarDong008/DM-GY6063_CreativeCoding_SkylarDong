@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonic Record · Skylar Dong</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000;
+    --text: #EEF1F5;
+    --muted: #9AA0AA;
+    --rule: #24262B;
+    --nav: 72px;
+    /* The groove sheen: the colors a record throws back under a lamp. */
+    --violet: #B026FF;        /* fluorescent purple */
+    --violet-hi: #D58CFF;
+    --silver: #E6E9EE;
+    --silver-dk: #9EA5B0;
+    /* Chrome with a violet light passing through it. */
+    --sheen: linear-gradient(115deg,
+      #F3F5F8 0%, #C3C9D2 12%, #EEF1F5 24%, #A9B0BB 34%, #E2C6FF 44%,
+      #B026FF 52%, #D58CFF 58%, #F1F3F7 68%, #B7BDC7 80%, #EDF0F4 90%, #C9CED6 100%);
+    --sheen-text: linear-gradient(100deg, #F3F5F8 0%, #B9C0CA 30%, #F3F5F8 48%, #D58CFF 66%, #B026FF 80%, #E6E9EE 100%);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 Tahoma, Verdana, 'Segoe UI', system-ui, sans-serif; }
+  a { color: inherit; text-underline-offset: 4px; }
+  ::selection { background: var(--violet); color: #fff; }
+
+  .page { display: grid; grid-template-columns: 62fr 38fr; }
+
+  /* ---------- Left: the turntable, pinned while the right side scrolls ---------- */
+  .deck { position: sticky; top: 0; height: 100vh; height: 100dvh; }
+  .deck canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .deck-meta { position: absolute; left: 28px; bottom: 22px; font-size: 12px; color: var(--muted); letter-spacing: 0.03em; display: flex; gap: 22px; }
+  .deck-meta b { color: var(--text); font-weight: normal; }
+  .deck-hint { position: absolute; left: 28px; top: 24px; font-size: 12px; color: var(--muted); }
+
+  /* ---------- Right: the sheen panel, then the sections ---------- */
+  .col { position: relative; padding-right: var(--nav); }
+  .sheen {
+    position: relative; min-height: 100vh; min-height: 100dvh; margin-right: calc(-1 * var(--nav));
+    padding: clamp(32px, 6vh, 72px) calc(var(--nav) + 8px) clamp(32px, 6vh, 72px) clamp(24px, 3vw, 48px);
+    display: flex; flex-direction: column; justify-content: center;
+    color: #10131A; background: var(--sheen); background-size: 320% 320%;
+    background-position: var(--sx, 58%) var(--sy, 55%);
+    transition: background-position 1.2s cubic-bezier(.2,.7,.2,1);
+    overflow: hidden;
+  }
+  /* Fine grain over the sheen, as on Dear Santa. */
+  .sheen::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0.55;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.06 0 0 0 0 0.07 0 0 0 0 0.1 2.4 0 0 0 -1.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* Fine concentric grooves catching the light. */
+  .sheen::before {
+    content: ''; position: absolute; width: 180%; aspect-ratio: 1; left: -40%; top: 55%; pointer-events: none; opacity: 0.22;
+    background: repeating-radial-gradient(circle, transparent 0 3px, rgba(255,255,255,.9) 3.5px, transparent 4.5px);
+  }
+  .sheen > * { position: relative; z-index: 1; }
+  .crumb { font-size: 13px; color: rgb(16 19 26 / 0.7); margin: 0; }
+  h1, h2 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.01em; margin: 0; }
+  h1 { font-size: clamp(52px, 5vw, 84px); line-height: 0.95; margin: 28px 0 32px; }
+  .question { font-size: 19px; line-height: 1.5; font-weight: bold; margin: 0; max-width: 26ch; }
+  .poem { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: 24px; line-height: 1.45; margin: 1.4em 0 0; }
+  .meta { margin-top: 40px; font-size: 13px; color: rgb(16 19 26 / 0.72); }
+  .scroll-cue { margin-top: 28px; font-size: 13px; }
+
+  .sec { padding: 64px clamp(24px, 3vw, 48px) 0; min-height: 92vh; }
+  .sec-num { font-size: 12px; letter-spacing: 0.06em; color: var(--violet-hi); }
+  .sec h2 {
+    font-size: clamp(36px, 3vw, 48px); line-height: 1.05; margin: 10px 0 24px;
+    background: var(--sheen-text); background-size: 150% 100%; background-position: var(--hx, 40%) 0;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sec { border-top: 1px solid transparent; border-image: linear-gradient(90deg, var(--violet), var(--silver) 45%, transparent) 1; margin-top: 48px; }
+  .sec p { margin: 0 0 1em; max-width: 42ch; }
+  .sec .lede { font-size: 18px; color: var(--muted); }
+  .flow { list-style: none; padding: 0; margin: 28px 0; border-top: 1px solid var(--rule); }
+  .flow li { display: grid; grid-template-columns: 110px 1fr; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .flow b { font-weight: bold; }
+  .flow span { color: var(--muted); }
+  .fig { margin: 28px 0; }
+  .fig img { display: block; width: 100%; border-radius: 6px; }
+  .fig figcaption { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .sec h3 { font-size: 13px; letter-spacing: 0.06em; color: var(--muted); font-weight: normal; margin: 48px 0 12px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pair .fig { margin: 14px 0; }
+  .fig img { max-height: 46vh; object-fit: cover; }
+  .ph { aspect-ratio: 4 / 3; border: 1px dashed #3A3D44; border-radius: 6px; display: grid; place-items: center; color: var(--muted); font-size: 13px; margin: 28px 0; }
+  .status li { grid-template-columns: 18px 1fr auto; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .ok { background: var(--silver); } .wip { background: var(--violet); box-shadow: 0 0 8px var(--violet); } .todo { border: 1px solid var(--muted); }
+  .end { min-height: 100vh; }
+
+  /* ---------- Section nav: rotated, at the right edge ---------- */
+  .nav { position: fixed; top: 0; right: 0; width: var(--nav); height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; z-index: 5; }
+  .nav a { writing-mode: vertical-rl; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); text-decoration: none; padding: 4px; border-right: 1px solid transparent; }
+  .nav a[aria-current] { color: var(--text); border-right-color: var(--violet); }
+  .nav.on-light a { color: rgb(16 19 26 / 0.6); }
+  .nav.on-light a[aria-current] { color: #10131A; border-right-color: #10131A; }
+
+  @media (max-width: 900px) {
+    .page { grid-template-columns: 1fr; }
+    .deck { height: 70vh; z-index: 2; background: #000; }
+    .col { padding-right: 0; }
+    .sheen { margin-right: 0; padding-right: 24px; }
+    .nav { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .sheen { transition: none; } }
+.fig.full img{max-height:none;object-fit:contain}
+  .sec details{padding:16px 0;border-block:1px solid var(--rule)}
+  .sec summary,.sec a{color:var(--violet-hi);cursor:pointer}
+  .nav{gap:clamp(2px,1.3vh,14px);overflow:auto}
+  .nav a{flex-shrink:0}
+  @media(max-height:590px){.nav{justify-content:flex-start}}
+  @media(max-width:900px){.deck{height:34svh}.deck-hint{display:none}.deck-meta{font-size:10px;left:12px;bottom:4px;gap:10px}.sheen,.sec{min-height:66svh}.sec{padding-top:30px}.sec h3{margin-top:24px}.sec,.sheen{scroll-margin-top:34svh}.col{min-width:0}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="deck">
+    <canvas id="deck" aria-label="A turntable. Scrolling moves the pen outward and draws the record."></canvas>
+    <div class="deck-hint">Scroll to move the pen · scroll fast for a deeper ripple · R to clear</div>
+    <div class="deck-meta"><span>groove <b id="g">0</b> / 7</span><span>radius <b id="r">0</b> mm</span><span>scroll study</span></div>
+  </div>
+
+  <div class="col">
+    <header class="sheen" id="top">
+      <p class="crumb">Skylar Dong / The Lab / Creative Coding / Week 14</p>
+      <h1>Sonic<br>Record</h1>
+      <p class="question">What would a DJ set look like if you could hold it in your hands?</p>
+      <p class="poem">A spinning surface, a moving pen,<br>and the gestures of a DJ.</p>
+      <p class="meta">Final project · Fall 2026 · Turntable, pen plotter, DJ controller</p>
+      <p class="scroll-cue">↓ Scroll to draw. Each groove opens a chapter.</p>
+    </header>
+
+<section class="sec" id="g1" data-g="1"><div class="sec-num">Groove 01 · Origins · January 2025</div><h2>What led me here?</h2>
+
+<p class="lede">I keep coming back to the moment a needle touches a record. A tiny movement becomes something you can hear.</p>
+<p>Before NYU, I opened up a Teenage Engineering record cutter. For <em>Silent Vinyl Record</em>, I used an Arduino and a relay to control whose voice made it onto the record.</p>
+<figure class="fig"><img src="img/silent-vinyl.png" alt="Silent Vinyl Record"><figcaption>Silent Vinyl Record</figcaption></figure>
+<p>That project made me think about what a record keeps. This semester I started wondering if it could keep a gesture, too.</p>
+</section>
+<section class="sec" id="g2" data-g="2"><div class="sec-num">Groove 02 · Early studies · Weeks 01–13</div><h2>From listening to playing</h2>
+
+<p>In Week 01, techno and Raven Kwok’s visuals got me thinking about how a beat might look.</p><figure class="fig"><img src="img/week-01.jpg" alt="Week 01, Finding Inspiration"><figcaption>Finding Inspiration</figcaption></figure>
+<p>I drew a spinning record in p5.js. At first, bouncing points left trails across it. A week later, frequencies from a Charli XCX track pushed those trails outward.</p>
+<div class="pair"><figure class="fig"><img src="img/week-02.png" alt="Week 02, Experiment with Vinyl Record"><figcaption>Week 02 · Experiment with Vinyl Record</figcaption></figure><figure class="fig"><img src="img/week-03.jpg" alt="Week 03, Vinyl Record Player"><figcaption>Week 03 · Vinyl Record Player</figcaption></figure></div>
+<p>By Week 13, I could reach into the image. In <em>Gesture DJ</em>, a webcam tracked my hands as I scratched two virtual records. Moving in a circle changed what I heard and what I saw.</p><figure class="fig"><img src="img/gesture-dj.jpg" alt="Gesture DJ"><figcaption>Gesture DJ</figcaption></figure>
+<p class="lede">When I closed the sketch, the grooves disappeared. What could I take home after a set?</p>
+</section>
+<section class="sec" id="g3" data-g="3"><div class="sec-num">Groove 03 · Concept development</div><h2>Could I play a pen plotter?</h2>
+<p>In our first class with a pen plotter, we gave it an SVG and watched it draw. I kept wondering what would happen if I could still change the line while the pen was moving.</p>
+<p>A plotter moves differently from my hand. I wanted to see what a gesture would look like once the machine had its say in it.</p>
+<p>My first plan was to build the plotter myself. I pictured a transparent, almost futuristic machine. With so little time left, my instructor suggested working with an existing plotter. That left me with a new question. How could I get it to draw on a spinning disc?</p>
+<p>Try holding a pen still over a spinning sheet of paper. It draws a circle. Slide your hand slowly toward the edge and the circle opens into a spiral.</p>
+<p class="lede">Once the surface makes the circle, the pen only needs to move in and out. That’s the job I gave the plotter.</p>
+</section>
+<section class="sec" id="g4" data-g="4"><div class="sec-num">Groove 04 · Structure</div><h2>Three parts, one line</h2>
+<figure class="fig full"><a href="img/Sonic_Record_01.png"><img src="img/Sonic_Record_01.png" alt="Diagram of a DJ controller beside a plotter spanning a circular turntable"></a><figcaption>Sonic Record · Proposed arrangement, viewed from above at an angle.</figcaption></figure>
+<h3>01 · Turntable</h3><p>The motor turns the drawing surface under the pen. A knob sets the speed independently of the music.</p>
+<h3>02 · Pen plotter</h3><p>The plotter holds the pen above the disc. Its distance from the center determines where the line lands.</p>
+<h3>03 · DJ controller</h3><p>The controller sends gestures to the Mac as MIDI messages. My plan is to translate them into pen movements over USB.</p>
+<p class="lede">The two motions meet at the pen tip.</p>
+</section>
+<section class="sec" id="g5" data-g="5"><div class="sec-num">Groove 05 · Fabrication · December 16</div><h2>The first spin</h2>
+
+<p class="lede">The turntable spins. Now I’m working on getting the surface flat enough to draw on.</p><figure class="fig full"><a href="img/turntable-build.jpg"><img src="img/turntable-build.jpg" alt="Purple printed base with a geared motor, small pulley, black knob and DC jack"></a><figcaption>Assembly in progress · Motor and control compartment before the belt went on.</figcaption></figure>
+<p>I built the drive around a 12 V gearmotor. A small pulley pulls a belt around the larger printed wheel. A square Lazy Susan bearing supports the rotating assembly.</p>
+<h3>The belt I couldn’t buy</h3>
+<p>I went looking for a belt made for a 3D printer. In the end, I used a 3D printer to make the belt.</p>
+<p>I needed a continuous loop, 40 cm around. The belts I found in stores came in long strips. I could cut one to length, but the joint would have to bend around the small pulley every time the belt went around.</p>
+<p>I couldn’t find the right loop online that would arrive in time. So I bought flexible TPU filament and printed the whole loop in one piece on an Elegoo. It took about half an hour.</p>
+<h3>Getting the surface flat</h3>
+<p>The screw heads stood proud of the surface, and some threaded ends extended too far. I’m checking the clearance at each joint and fitting shorter screws where needed.</p>
+<details><summary>Assembly, wiring and tutorial</summary><figure class="fig full"><a href="img/Turntable_01_Assembly.svg"><img src="img/Turntable_01_Assembly.svg" alt="Top view of the motor and drive belt"></a><figcaption>Assembly reference · Based on the tutorial at 3:09.</figcaption></figure><figure class="fig full"><a href="img/Turntable_02_Wiring.svg"><img src="img/Turntable_02_Wiring.svg" alt="Power jack to speed controller to DC motor"></a><figcaption>Functional wiring diagram · Terminal positions vary by board.</figcaption></figure><a href="https://www.youtube.com/watch?v=Ko4hd_iNnEM&amp;t=189s">Watch the original turntable build ↗</a></details>
+</section>
+<section class="sec" id="g6" data-g="6"><div class="sec-num">Groove 06 · Implementation · In progress</div><h2>What should a scratch draw?</h2>
+
+<p>On the deck, my hand turns a wheel. On paper, I want that same gesture to bend the line toward the center or pull it back out.</p>
+<h3>Making room for the turntable</h3>
+<p>With the turntable on the plotter bed, there was barely any clearance between the disc and the pen assembly. I flipped the entire X–Y assembly over to make room.</p>
+<p class="lede">I thought I’d have to relearn the controls. So I opened the motion test page we built and tried the arrow keys.</p>
+<p>The pen still moved in the direction I expected. The same keys worked as before. It felt like two negatives making a positive.</p>
+<p>The page had options to swap axes and reverse directions. For this test, I could leave the controls just as they were.</p>
+<h3>Next test · Proposed MIDI mapping</h3>
+<ul class="flow"><li><b>Jog wheel</b><span>Move the pen inward or outward with each turn of the wheel.</span></li><li><b>Play</b><span>Lower the pen to start a line.</span></li><li><b>Pause</b><span>Lift the pen while the disc keeps spinning, leaving a gap.</span></li></ul>
+<p>My first live test will be a single back-and-forth scratch. I want to see where the pen changes direction and how closely it follows my hand.</p>
+</section>
+<section class="sec" id="g7" data-g="7"><div class="sec-num">Groove 07 · Visual studies · Simulation</div><h2>Four ways to draw a beat</h2>
+
+<p>In these simulations, the disc turns at 15 rpm while a synthetic beat runs at 120 BPM. That gives each revolution eight beats.</p><figure class="fig full"><a href="img/Sonic_Studies.png"><img src="img/Sonic_Studies.png" alt="Four simulated drawings showing smooth loops, eight pointed accents, drifting waves and mixed rhythms"></a><figcaption>Digital studies · 30 revolutions each. The first physical drawing is still to come.</figcaption></figure>
+<p>Look at <em>Pulse</em>. The accents land in nearly the same eight places on every turn. In <em>Orbit</em>, they slip sideways from one turn to the next. The whole pattern seems to twist.</p>
+<p><a href="studies.html" target="_blank" rel="noopener">Try the motion simulator ↗</a></p>
+<h3>Your record</h3><p>The record on this page has been drawing your scroll. Pause and the pen traces a circle. Scroll quickly and the line ripples.</p>
+<p class="lede">How different would it look if you read the same story twice?</p>
+<a href="#top">Play it again ↑</a>
+</section>
+
+  </div>
+</div>
+
+<nav class="nav on-light" id="nav" aria-label="Sections">
+  <a href="#top">Sonic Record</a><a href="#g1">Origins</a><a href="#g2">Studies</a><a href="#g3">Idea</a><a href="#g4">Structure</a><a href="#g5">Build</a><a href="#g6">Mapping</a><a href="#g7">Drawings</a>
+</nav>
+
+<script>
+history.scrollRestoration = 'manual';
+addEventListener('load', () => {if(!location.hash)scrollTo({top:0,behavior:'instant'});dispatchEvent(new Event('scroll'))});
+/* ---------- 1. The turntable: the pen sits on a fixed line, the plate turns, scroll sets the radius ---------- */
+const cv = document.getElementById('deck'), ctx = cv.getContext('2d');
+let W, H, cx, cy, R;
+function size() {
+  const d = devicePixelRatio || 1, b = cv.getBoundingClientRect();
+  cv.width = b.width * d; cv.height = b.height * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  W = b.width; H = b.height; cx = W / 2; cy = H / 2; R = Math.min(W, H) * 0.42;
+}
+size(); addEventListener('resize', size);
+
+const R0 = 0.1, R1 = 0.97;           // pen travel, as a share of the plate radius
+const labels = ['Origins', 'Studies', 'Idea', 'Structure', 'Build', 'Mapping', 'Drawings'];
+const pts = [];                     // the drawing, in plate coordinates: [angle, radius, hue]
+let plate = 0, target = 0, pen = R0, lastScroll = scrollY, energy = 0, idleTurn = 0;
+const groove = document.getElementById('g'), radiusOut = document.getElementById('r');
+
+const stops = [...document.querySelectorAll('[data-g]')];
+// 0 at the top, g when section g reaches 45% of the screen, eased in between.
+function progress() {
+  const line = innerHeight * 0.45; let g = 0;
+  const tops = [-line, ...stops.map((el) => el.offsetTop + el.offsetParent.offsetTop - line)].map((t) => t + 0);
+  for (let i = 0; i < tops.length - 1; i++) {
+    if (scrollY >= tops[i + 1]) { g = i + 1; continue; }
+    const k = Math.max(0, (scrollY - Math.max(0, tops[i])) / (tops[i + 1] - Math.max(0, tops[i])));
+    g = i + k; break;
+  }
+  return Math.min(7, g) / 7;
+}
+
+function frame() {
+  // The virtual disc advances once per frame.
+  const spin = 0.032;
+  plate += spin;
+  // The pen eases toward the scroll position; fast scrolling adds "loudness".
+  target = R0 + (R1 - R0) * progress();
+  const v = Math.abs(scrollY - lastScroll); lastScroll = scrollY;
+  energy = Math.min(1, energy * 0.93 + v * 0.004);
+  const before = pen; pen += (target - pen) * 0.06;
+  // Stop adding points once the pen has rested a full turn: the circle is already closed.
+  if (Math.abs(pen - before) < 0.00005) idleTurn += spin; else idleTurn = 0;
+  if (idleTurn < Math.PI * 2 && pts.length < 60000) {
+    const a = -plate;                                  // the pen is at screen angle 0, so it marks the plate at -plate
+    const wob = Math.sin(a * 46) * energy * 0.012 + Math.sin(a * 13) * energy * 0.008;
+    pts.push([a, pen + wob, (pen - R0) / (R1 - R0)]);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function labelPass(reach) {
+  ctx.font = '12px Tahoma, Verdana, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let gI = 1; gI <= 7; gI++) {
+    const rr = R * (R0 + (R1 - R0) * gI / 7), on = reach >= gI - 0.02, t = labels[gI - 1], tw = ctx.measureText(t).width + 14;
+    ctx.fillStyle = '#000'; ctx.fillRect(cx - tw / 2, cy - rr - 9, tw, 18);
+    const now = on && reach < gI + 1 - 0.02;
+    ctx.fillStyle = now ? '#D58CFF' : on ? '#C9CED6' : '#3A3D44'; ctx.fillText(t, cx, cy - rr);
+  }
+}
+function hue(t) { // walk the sheen's colors along the groove
+  const stops = [[176,182,192],[232,235,240],[213,140,255],[176,38,255],[196,96,255]]; // silver, older grooves -> violet, the newest
+  const f = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(f)), k = f - i;
+  const a = stops[i], b = stops[i + 1];
+  return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k)).join(',')})`;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  // Plate
+  ctx.fillStyle = '#07080A'; ctx.beginPath(); ctx.arc(cx, cy, R * 1.04, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#1A1C21'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * 1.04, 0, 7); ctx.stroke();
+  // Seven grooves, one per section; the current one lights up.
+  const cur = Math.min(7, Math.floor(((pen - R0) / (R1 - R0)) * 7 + 0.0001));
+  const reach = (pen - R0) / (R1 - R0) * 7;
+  ctx.font = '12px Tahoma, Verdana, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let gI = 1; gI <= 7; gI++) {
+    const rr = R * (R0 + (R1 - R0) * gI / 7), on = reach >= gI - 0.02;
+    ctx.strokeStyle = on ? '#3B1A5E' : '#15171B'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7); ctx.stroke();
+    // Label on the record side of each ring, where the pen never is
+    ctx.fillStyle = on ? hue((gI - 1) / 6) : '#3A3D44';
+    // Labels sit on top of each ring, one above the other, on a dark tab so the drawing never hides them.
+    if(R < 160) continue;
+    const lx = cx, ly = cy - rr, tw = ctx.measureText(labels[gI - 1]).width + 14;
+    ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(lx - tw / 2, ly - 9, tw, 18); ctx.restore();
+    ctx.fillText(labels[gI - 1], lx, ly);
+  }
+  // Spindle, with a mark so you can see it turn
+  ctx.fillStyle = '#1F2228'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.05, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#555'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(plate) * R * 0.05, cy + Math.sin(plate) * R * 0.05); ctx.stroke();
+  // The drawing, turning with the plate
+  ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1], q = pts[i];
+    if (Math.abs(q[0] - p[0]) > 1) continue;
+    ctx.strokeStyle = hue(q[2]);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(p[0] + plate) * p[1] * R, cy + Math.sin(p[0] + plate) * p[1] * R);
+    ctx.lineTo(cx + Math.cos(q[0] + plate) * q[1] * R, cy + Math.sin(q[0] + plate) * q[1] * R);
+    ctx.stroke();
+  }
+  if(R >= 160) labelPass(reach);
+  // Plotter gantry: a beam from the right edge to the pen
+  const px = cx + pen * R, py = cy;
+  ctx.strokeStyle = '#3A3F48'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(W, py); ctx.lineTo(px + 10, py); ctx.stroke();
+  ctx.save(); ctx.shadowColor = '#B026FF'; ctx.shadowBlur = 18; ctx.fillStyle = '#F3E6FF'; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, 7); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = 'rgba(176,38,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, 9 + energy * 10, 0, 7); ctx.stroke();
+
+  groove.textContent = cur;
+  radiusOut.textContent = Math.round(pen * 92);
+}
+addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "r") pts.length = 0; });
+frame();
+
+/* ---------- 2. The sheen: shifts with the pointer, like tilting a record under a lamp ---------- */
+const root = document.documentElement;
+addEventListener('pointermove', (e) => {
+  root.style.setProperty('--sx', (35 + e.clientX / innerWidth * 40).toFixed(1) + '%');
+  root.style.setProperty('--sy', (35 + e.clientY / innerHeight * 40).toFixed(1) + '%');
+  root.style.setProperty('--hx', (e.clientX / innerWidth * 100).toFixed(1) + '%');
+});
+document.querySelectorAll('.sheen').forEach((el) => el.style.setProperty('background-position', 'var(--sx, 58%) var(--sy, 55%)'));
+
+/* ---------- Section nav ---------- */
+const links = [...document.querySelectorAll('.nav a')], nav = document.getElementById('nav');
+const secs = links.map((a) => document.querySelector(a.getAttribute('href')));
+addEventListener('scroll', () => {
+  let i = 0; secs.forEach((s, j) => { if (s.getBoundingClientRect().top < innerHeight * 0.45) i = j; });
+  links.forEach((a, j) => a.toggleAttribute('aria-current', j === i));
+  nav.classList.toggle('on-light', i === 0);
+}, { passive: true });
+document.querySelector('a[href="#top"]').addEventListener('click',()=>{pts.length=0;scrollTo({top:0,behavior:'instant'});pen=R0;lastScroll=0;energy=0;idleTurn=0});
+links[0].setAttribute('aria-current', '');
+</script>
+</body>
+</html>

@@ -1,0 +1,944 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hand over Hand · Plotter console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* Hand over Hand site look: pure black, Instrument Serif titles, Tahoma text,
+   square 1px outlines, fluorescent violet for actions, neon green for contrast */
+:root{--bg:#000;--panel:#07080A;--hair:#15171B;--line:#2A2D33;--line2:#4A4E57;--text:#E6E8EC;--muted:#8A8F99;--violet:#B026FF;--violet-hi:#D58CFF;--green:#39FF14}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{color:var(--text);margin:0;font:14px/1.55 Tahoma,Verdana,sans-serif}
+main{max-width:1040px;margin:auto;padding:28px 24px 56px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:0 0 22px;border-bottom:1px solid var(--line)}
+small,b,pre,output{font:12px Tahoma,Verdana,sans-serif;font-variant-numeric:tabular-nums}
+small{letter-spacing:.08em;color:var(--muted)}
+h1,h2{font-family:'Instrument Serif',Georgia,serif;font-weight:400;margin:0;color:var(--text)}
+h1{font-size:44px;line-height:1;margin-top:10px}
+h2{font-size:26px;line-height:1.1}
+strong{font-weight:400;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--text)}
+p{color:var(--muted);margin:12px 0}
+section{border-top:1px solid var(--line);padding:26px 0;margin:0}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+::selection{background:var(--violet);color:#fff}
+
+/* Controls */
+button,select,input[type=number]{color:var(--text);background:none;border:1px solid var(--line);border-radius:0;font:12px Tahoma,Verdana,sans-serif;letter-spacing:.04em;padding:9px 14px;cursor:pointer;transition:color .2s ease,border-color .2s ease,background .2s ease}
+select{padding:8px 10px;max-width:100%}
+select option{background:#0B0C0F;color:var(--text)}
+input[type=number]{cursor:text;width:100%}
+button:hover:enabled,select:hover:enabled{border-color:var(--line2)}
+button:active:enabled{transform:scale(.98)}
+button:disabled,select:disabled,input:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:1px solid var(--violet-hi);outline-offset:2px}
+input{accent-color:var(--violet)}
+input[type=range]{width:100%;margin:12px 0}
+/* Connect and start: violet outline, filled on hover or when on */
+#connect,#listen,#linkKnobs,#midi,#auto,.accent{border-color:var(--violet);color:var(--violet-hi)}
+#connect:hover:enabled,#listen:hover:enabled,#linkKnobs:hover:enabled,#midi:hover:enabled,#auto:hover:enabled,.accent:hover:enabled{background:var(--violet);border-color:var(--violet);color:#fff}
+button.active,#auto.active{background:var(--violet);border-color:var(--violet);color:#fff}
+/* Stop: white, so it is the easiest thing to find */
+#stop{border-color:var(--text);color:var(--text)}
+#stop:enabled{background:var(--text);color:#000}
+#route{border-color:var(--green);color:var(--green)}
+#route.active{background:var(--green);border-color:var(--green);color:#000}
+
+/* Meters */
+meter{width:100%;height:6px;display:block;margin:8px 0 4px}
+meter::-webkit-meter-bar{background:var(--hair);border:0;border-radius:0;height:6px}
+meter::-webkit-meter-optimum-value,meter::-webkit-meter-suboptimum-value,meter::-webkit-meter-even-less-good-value{background:var(--violet);border-radius:0}
+meter::-moz-meter-bar{background:var(--violet)}
+
+label{display:block;margin-top:14px;font-size:12px;letter-spacing:.04em;color:var(--muted)}
+label b{float:right;color:var(--text)}
+canvas{width:100%;height:205px;display:block;margin:14px 0;background:var(--panel);border:1px solid var(--hair)}
+pre{height:150px;overflow:auto;background:var(--panel);color:var(--muted);padding:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px;border:1px solid var(--hair)}
+output{font-family:'Instrument Serif',Georgia,serif;font-size:clamp(22px,3vw,34px);display:block;margin-top:4px;color:var(--text)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Setup */
+#usbNotice{background:#14061F!important;color:var(--violet-hi);border:1px solid var(--violet);border-radius:0!important;margin-top:16px}
+#setup{padding:26px 0 6px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.card{padding:16px;display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);background:var(--panel)}
+.card b{font-size:12px;overflow-wrap:anywhere;color:var(--muted)}
+.card b.done{color:var(--green)}
+.card #state{background:none;padding:0}
+.card #audioState{max-height:55px;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+#setup .grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+#setup label{margin:0;display:grid;gap:6px}
+#setup label[hidden]{display:none}
+#setup .row label{display:flex;align-items:center;gap:8px}
+#confirm{display:flex!important;gap:10px;align-items:flex-start;margin-top:18px!important;color:var(--text);font-size:13px;line-height:1.5}
+#confirm input{margin-top:3px}
+#go{padding:16px 0;border-top:1px solid var(--line);margin-top:18px}
+#reason{color:var(--violet-hi);font-size:13px}
+
+/* Live audio */
+#music{padding:26px 0}
+#music .row{gap:10px}
+#music label{display:grid;gap:7px}
+#music .grid{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+#guide,#travel,#jogState{color:var(--muted)}
+#petals{background:var(--panel);border:1px solid var(--hair);padding:12px 16px;line-height:1.7;color:var(--muted)}
+#petals b{color:var(--green);font-size:14px}
+
+/* Machine position */
+.pos{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0}
+#actions{margin-top:16px}
+#note{min-height:22px;color:var(--muted)}
+.stats{padding:14px 0;border-top:1px solid var(--line)}
+.stats b{display:block;font-size:18px;margin-top:6px;color:var(--text)}
+
+/* Advanced: test tools, folded */
+#advanced{border-top:1px solid var(--line)}
+#advanced>summary{cursor:pointer;list-style:none;padding:22px 0;font-family:'Instrument Serif',Georgia,serif;font-size:26px;color:var(--muted);transition:color .2s ease}
+#advanced>summary::-webkit-details-marker{display:none}
+#advanced>summary::after{content:' +';color:var(--violet-hi)}
+#advanced[open]>summary::after{content:' −'}
+#advanced>summary:hover{color:var(--text)}
+#meter{height:6px;background:var(--hair);margin:22px 6px;position:relative}
+#dot{position:absolute;left:50%;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--violet);transform:translateX(-50%)}
+.jog{display:grid;grid-template-columns:1fr 1.2fr;gap:20px;align-items:center}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.keys button:first-child,.keys button:last-child{grid-column:2}
+.keys button:nth-child(2){grid-column:1}
+.keys button{padding:10px 4px}
+.keys button.lit{background:var(--violet);border-color:var(--violet);color:#fff;opacity:1}
+#xy{height:auto;margin:8px 0}
+.flips{display:flex;gap:15px;flex-wrap:wrap}
+.flips label{margin:4px 0}
+
+@media(max-width:720px){.grid{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr}canvas{height:150px}.jog{display:block}main{padding:16px 12px}section{padding:16px 0}}
+</style>
+<main lang="en"><header><div><small>HAND OVER HAND / PLOTTER CONSOLE · V05.7b</small><h1>Music → Plotter</h1></div></header><div id="usbNotice" role="status" style="background:#fff1d4;padding:14px;border-radius:8px" hidden></div>
+<div id="setup">
+<div class="row"><h2>Setup</h2><label style="display:flex;align-items:center">Drawing axis<select id="axis"><option selected value="Y">Y axis · default</option><option value="X">X axis</option></select></label><select id="stage" aria-label="Test stage"><option>V0.1 · Fixed back-and-forth · no music</option><option>V0.2 · Music starts and stops · fixed swing</option><option>V0.3 · Music starts and stops · band sets swing</option><option>V0.4 · Pioneer · live play</option><option selected>V0.5 · Music picks the shape + DJ</option></select></div>
+<div class="cards">
+<div class="card"><div class="row"><strong>01 · Plotter</strong><b id="checkP"></b></div><button id="connect">Connect Plotter</button><b id="state">Offline</b></div>
+<div class="card"><div class="row"><strong>02 · Audio</strong><b id="checkA"></b></div><button id="listen">Connect Audio</button><select id="source" aria-label="Input"><option value="app">Rekordbox 7 · app audio</option><option value="system">Shared tab or screen audio</option><option value="mic">Microphone / audio input</option></select><meter id="power" min="-90" max="0" value="-90"></meter><b id="audioState">Not connected</b></div>
+<div class="card"><div class="row"><strong>03 · DJ controller</strong><b id="checkM"></b></div><button id="linkKnobs">Connect MIDI</button><select id="channel" aria-label="performance channel"><option>Left deck · CH 1</option><option>Right deck · CH 2</option></select><b id="knobStatus">Waiting for FLX4</b></div>
+</div>
+<div class="grid">
+<label>Music feature<select id="feature"><option>Low · 40–180 Hz</option><option>Overall loudness · RMS</option><option>Mid · 250–2000 Hz</option><option>High · 2–8 kHz</option><option>Fixed swing · while there is sound</option></select></label>
+<label>Path<select id="shape"><option>Sine</option><option>Cosine</option><option>Triangle</option><option>Rounded</option><option>Transition</option></select></label>
+<label>Total travel<select id="extent"><option value="1">2 mm</option><option value="2">4 mm</option><option value="5">10 mm</option><option value="10">20 mm · 2 cm</option><option value="15">30 mm · 3 cm</option><option value="20" selected>40 mm · 4 cm · default</option><option value="30">60 mm · 6 cm</option><option value="40">80 mm · 8 cm</option></select></label>
+<label>Target rate · Hz<select id="rate"><option>0.25</option><option selected>0.5</option><option>0.75</option><option>1</option></select></label>
+<label>Silence gate · dBFS<select id="gate"><option>-65</option><option selected>-50</option><option>-40</option><option>-30</option><option>-20</option></select></label>
+<label>Speed limit · mm/s<select id="vmax"><option value="6">6 · V05.6 value</option><option value="10">10</option><option value="15">15</option><option value="20" selected>20 · default</option><option value="30">30 · untested</option><option value="40">40 · untested</option></select></label>
+<label>Paper RPM · target 1.6<input id="rpm" type="number" min="0.1" max="100" step=".1" value="1.6" title="Set the paper to about 1.6 RPM, then enter the measured value"></label>
+</div>
+
+<label id="confirm"><input type="checkbox" id="arm" disabled autocomplete="off"><span id="room"></span></label>
+</div>
+<div id="go" class="row"><b id="reason" role="status"></b><nav><button id="stop" disabled>Stop · Esc</button><button id="auto" disabled>Start Auto</button></nav></div>
+<section id="music" lang="en">
+<div class="row"><h2>Live audio / auto path</h2></div>
+
+<p id="guide"></p>
+<div id="mixPanel" hidden>
+<div class="row"><strong>Live shape mix</strong><b id="mixStatus">Waiting for music</b></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:12px 0">
+<div>Low · sine<meter id="mix0" min="0" max="1"></meter><span id="pct0">—</span></div>
+<div>Mid · rounded triangle<meter id="mix1" min="0" max="1"></meter><span id="pct1">—</span></div>
+<div>High · sharp corners, fine ripple<meter id="mix2" min="0" max="1"></meter><span id="pct2">—</span></div>
+</div></div>
+<div id="performance">
+
+<div class="grid" style="margin-top:14px"><div>CFX · petal shape<meter id="bar0" min="0" max="1" value=".5"></meter><span id="val0">Not turned yet</span></div><div>LOW · total travel<meter id="bar1" min="0" max="1" value=".5"></meter><span id="val1">Not turned yet</span></div><div>MID · in/out offset<meter id="bar2" min="0" max="1" value=".5"></meter><span id="val2">Not turned yet</span></div><div>HI · fine ripple<meter id="bar3" min="0" max="1" value=".5"></meter><span id="val3">Not turned yet</span></div></div>
+<canvas id="gesture" width="1000" height="160" style="height:100px" aria-label="Target wave set by the knobs"></canvas>
+<small>Above: two cycles shaped by the music and the knobs; it previews without the plotter. Knobs count as centered until first turned. Below: the live path driven by the music.</small>
+<p id="jogState">JOG · active after Start Auto</p></div>
+
+
+<p id="travel"></p>
+<p id="petals" role="status"></p>
+
+<canvas id="signal" width="1200" height="240"></canvas>
+<div class="row"><small>Last 8 s · green = target · violet = machine feedback · mm / Hz / dBFS</small><b id="readout">Preview only</b></div>
+<p>Auto drawing and the platter use the axis chosen in Setup; keyboard mapping is separate. Remove the pen, leave room, tick the safety check in Setup, then press Start Auto. With music, motion pauses after about 0.45 s of silence and resumes with sound. Keep this page visible: a hidden page stops. Esc works only while this page has focus. The pen is never lifted automatically.</p>
+</section>
+<section><div class="row"><small>MACHINE POSITION / mm</small><b id="start">Start not set</b></div>
+<div class="pos"><div>X<output>—</output></div><div>Y<output>—</output></div><div>Z<output>—</output></div></div>
+
+<div class="row" id="actions"><nav><button class="accent" hidden id="run" disabled>Run Test</button></nav><button hidden id="back" disabled>Return to Start</button></div>
+<p id="note" role="status">Use Chrome. Close other plotter tabs before connecting.</p></section>
+<details id="advanced"><summary>Advanced · test tools</summary>
+<section><h2>Base path · four cycles (live changes are above)</h2><div hidden>
+<div class="row"><nav id="waves"><button class="active">Sine</button><button>Triangle</button><button>Rounded Triangle</button><button>Transition</button></nav>
+</div>
+<div class="grid">
+<label>Amplitude <b></b><input type="range" id="amp" min=".2" max="40" step=".1" value=".7"></label>
+<label>Frequency <b></b><input type="range" id="freq" min=".25" max="2" step=".25" value="1"></label>
+<label>Speed limit <b></b><input type="range" id="speed" min="2" max="40" step="1" value="10"></label>
+<label>Cycles <b></b><input type="range" id="cycles" min="2" max="10" step="2" value="4"></label>
+</div>
+</div><div class="row"><small>DISPLACEMENT / mm</small><b style="color:var(--muted)">━ Planned · <span style="color:var(--text)">● MPos samples</span></b></div>
+<canvas width="1600" height="390" aria-label="Displacement over time"></canvas>
+<div class="row"><b id="summary"></b><button id="preview">Preview Only</button></div>
+<p id="detail" hidden></p>
+<div class="row"><h2>Record simulation · 8 turns</h2><small>Set paper RPM in Setup</small></div>
+<canvas id="disc" width="640" height="640" style="width:min(100%,360px);height:auto;margin:auto"></canvas>
+<p>Enter the measured paper speed. The simulation draws a fixed swing at a constant speed, with radial changes enlarged. Without a radial feed the turns draw over each other. For the real position, see the violet line above.</p></section>
+
+<section id="midiPane" lang="en">
+<div class="row"><h2>01 · DDJ-FLX4</h2><button id="midi">Connect MIDI</button></div>
+<p id="device">Connect MIDI, then gently turn the selected platter. The dot previews the input; it works without the plotter.</p>
+<div class="row"><select id="deck" aria-label="Choose platter"><option value="0">Left · Deck 1</option><option value="1">Right · Deck 2</option></select><b id="raw">Waiting for the platter</b></div>
+<div id="meter"><span id="dot"></span></div>
+<div class="row"><small>← Counter-clockwise</small><b>Input preview · not the real position</b><small>Clockwise →</small></div>
+<hr>
+<div class="row"><h2>02 · DrawCore</h2><button id="route" disabled>Enable DJ Motion</button></div>
+<p id="live">Preview only · Remove the pen and leave 3 mm clear on each side. Connect the plotter, tick the safety check in Setup, then enable DJ Motion.</p>
+<p>Each step is 0.5 mm, up to ±2 mm from where it was enabled. New input is ignored mid-move. Esc or leaving the window releases control; a step already sent will finish. The pen is never lifted automatically.</p>
+</section>
+<section><div class="row"><h2>Keyboard Jog</h2><b id="mapping"></b></div>
+<div class="jog"><div>
+<div class="row">Step size<select id="stepSize" aria-label="Step size"><option value=".5">0.5 mm</option><option selected value="1">1 mm</option><option value="2">2 mm</option></select></div>
+<div class="keys"><button id="ArrowUp">↑ Up</button><button id="ArrowLeft">← Left</button><button id="resetXY">Clear trail</button><button id="ArrowRight">Right →</button><button id="ArrowDown">↓ Down</button></div>
+<div class="flips"><label><input id="swap" type="checkbox"> Swap XY</label><label><input id="flipX" type="checkbox"> Flip left/right</label><label><input id="flipY" type="checkbox"> Flip up/down</label></div>
+<p>Tap an arrow to check direction. Hold to repeat while the path is clear. Release or press Esc to end repeats. The current step can finish.</p>
+<p>Swap XY and Flip only affect keyboard jog and the trail shown here. Auto drawing and the platter use the axis chosen in Setup.</p></div>
+<div><canvas width="780" height="380" id="xy" aria-label="Mapped XY position history"></canvas><div class="row"><small>XY TRAIL / MPos</small><b id="point">Waiting for data</b></div><p>Relative to the first point. The plot follows the selected mapping and cannot verify physical direction.</p></div></div></section>
+<section><div class="row"><h2>Stream Monitor</h2><small>115200 BAUD</small></div><br>
+<div class="grid stats"><div>Pending segments<b id="queue">0 / 3</b></div><div>Last ACK<b id="ack">—</b></div><div>Sent<b id="sent">0</b></div><div>Elapsed<b id="elapsed">0.00 s</b></div></div>
+<p>Pending is estimated from position reports. ACK measures command response time, not physical motion. MPos is controller feedback, not a sensor measurement.</p>
+<pre id="log"></pre><button id="clear">Clear Log</button></section>
+</details></main>
+<script>
+if(location.hostname!=='127.0.0.1')document.querySelector('#source option[value=app]')?.remove()
+const $=q=>document.querySelector(q),all=q=>document.querySelectorAll(q),ctx=$('canvas[aria-label="Displacement over time"]').getContext('2d')
+const controls=[...all('input[type=range]')],modes=[...all('#waves button')].slice(0,4)
+let mode=0,plan,samples=[],clock=0,preview=0,port,writer,reader,verified=false,closing=false,opening=false
+let state='',pos=[],last=0,home=null,job=null,lock=false,polled=0,connected=0,latency=null,count=0
+const dirs={ArrowUp:[1,1],ArrowDown:[1,-1],ArrowLeft:[0,-1],ArrowRight:[0,1]}
+const prefs=['swap','flipX','flipY'],xy=$('#xy').getContext('2d')
+let held='',repeatAt=0,trail=[],base=null
+// Use hardware MPos indices directly, independent of keyboard remapping.
+function drawingAxis(){return {i:$('#axis').value==='Y'?1:0,sign:1}}
+function mapAxis(n){
+ return {i:$('#swap').checked?1-n:n,sign:$(n?'#flipY':'#flipX').checked?-1:1}
+}
+function describe(n){const a=mapAxis(n);return 'XY'[a.i]+(a.sign>0?'+':'−')}
+function trace(clear=false){
+ if(clear){base=null;trail=[]}
+ if(pos.length===3&&verified){
+ base??=pos.slice()
+ const v=[0,1].map(n=>{const a=mapAxis(n);return (pos[a.i]-base[a.i])*a.sign})
+ if(!clear&&trail.length&&v.every((x,i)=>x===trail.at(-1)[i]))return
+ trail.push(v);if(trail.length>1200)trail.shift()
+ }
+ const g=xy,k=Math.min(36, ...trail.map(([x,y])=>Math.min(350/(Math.abs(x)||.01),150/(Math.abs(y)||.01))))
+ g.clearRect(0,0,780,380)
+ for(let i=-10;i<=10;i++){g.fillStyle=i?'#eee':'#bbb';g.fillRect(390+i*36,0,2,380);g.fillRect(0,190+i*36,780,2)}
+ g.font='21px Tahoma';g.fillStyle='#8A8F99';g.fillText('↑ Y',403,30);g.fillText('X →',720,178)
+ g.beginPath();for(const [x,y] of trail)g.lineTo(390+k*x,190-k*y)
+ g.lineWidth=4;g.strokeStyle='#4A4E57';g.stroke()
+ if(!trail.length){$('#point').textContent='Waiting for data';return}
+ const [x,y]=trail.at(-1);g.fillStyle='#B026FF';g.beginPath();g.arc(390+k*x,190-k*y,8,0,7);g.fill()
+ $('#point').textContent='X '+x.toFixed(2)+'   Y '+y.toFixed(2)+' mm'
+}
+function jogKey(key,dj=false){
+ if(center||origin&&!dj)return
+ if(!ready()||!$('#arm').checked||Date.now()-last>350)return
+ const [n,d]=dirs[key],{i,sign}=dj?drawingAxis():mapAxis(n),dx=sign*d*(dj ? 0.5 : Number($('#stepSize').value))
+ if(![.5,1,2].includes(Math.abs(dx)))return
+ home=null
+ job={i,x:pos[i],steps:[{dx,to:dx,feed:300}],k:0,q:[],wait:0,begin:Date.now(),progress:Date.now(),back:true,key}
+ note(key.slice(5)+' · '+ 'XY'[i]+' '+dx+' mm')
+ pump();paint()
+}
+for(const key of Object.keys(dirs))$('#'+key).onclick=()=>jogKey(key)
+window.addEventListener('keydown',e=>{
+ if(center||origin||!Object.hasOwn(dirs,e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target?.tagName==='SELECT'||!$('#arm').checked)return
+ e.preventDefault()
+ if(e.repeat||held||!ready())return
+ held=e.key;repeatAt=Date.now()+380;jogKey(held)
+})
+window.addEventListener('keyup',e=>{if(e.key===held){held='';paint()}})
+$('#resetXY').onclick=()=>trace(true)
+$('#stepSize').onchange=()=>$('#stepSize').blur()
+for(const id of prefs){
+ const c=$('#'+id)
+ try{c.checked=localStorage.getItem('sonic25.'+id)==='1'}catch{}
+ c.onchange=()=>{
+ try{localStorage.setItem('sonic25.'+id,c.checked?'1':'0')}catch{}
+ home=null;trace(true);configure()
+ }
+}
+function note(s){$('#note').textContent=s}
+function log(s){const box=$('#log');box.textContent=(box.textContent+new Date().toLocaleTimeString('en-GB')+' '+s+'\n').split('\n').slice(-120).join('\n');box.scrollTop=box.scrollHeight}
+function trajectory(m,A,f,V,N){
+ // Quarter-cycle boundaries keep every reversal in the sampled path.
+ const n=4*Math.ceil(5/f),p=[m===4?A:0],steps=[]
+ let peak=0,acc=0,prev=0
+ for(let k=1;k<=n*N;k++){
+ const u=k/n,s=Math.sin(2*Math.PI*u),tri=2*Math.asin(s)/Math.PI
+ const round=Math.asin(.94*s)/Math.asin(.94),w=Math.sin(Math.PI*u/N)**2
+ const val=Math.round(A*[s,tri,round,s*(1-w)+tri*w,Math.cos(2*Math.PI*u)][m]*100)/100
+ if(val===p.at(-1)&&k<n*N)continue
+ const dx=val-p.at(-1),dt=(k-(steps.at(-1)?.k||0))/(n*f)
+ const v=dx/dt
+ // Skip the start from rest; the controller ramps that first move itself.
+ peak=Math.max(peak,Math.abs(v));if(steps.length)acc=Math.max(acc,Math.abs(v-prev)/dt)
+ prev=v;p.push(val);steps.push({k,dx,to:val,dt})
+ }
+ // Stretch the whole time base to preserve the waveform under the feed cap.
+ // The acceleration estimate scales with the chosen speed tier; DrawCore applies its own limit.
+ const scale=Math.max(1,peak/V,Math.sqrt(acc/Math.max(100,V*V)))
+ let duration=0
+ for(const a of steps){a.dt*=scale;duration+=a.dt;a.t=duration;a.feed=Math.max(1,Math.floor(Math.abs(a.dx)*60/a.dt+1e-7))}
+ // Split long moves so the three-segment queue stays short even at full travel.
+ const short=[]
+ for(const a of steps){
+   const parts=Math.ceil(Math.max(1,Math.abs(a.dx)/.45,a.dt/.12))
+   for(let l=1;l<=parts;l++){
+     const to=l===parts?a.to:a.to-a.dx*(1-l/parts)
+     short.push({...a,k:l===parts?a.k:0,dx:a.dx/parts,to,dt:a.dt/parts,t:a.t-a.dt*(1-l/parts),cycle:l===parts&&a.k%n===0})
+   }
+ }
+ return {A,steps:short,duration,hz:f/scale,peak:peak/scale}
+}
+function configure(){
+ if(adaptive()){mix=[1,0,0];lastMixDraw=-Infinity;heard=-Infinity;showMix(false)}
+
+ mode=adaptive()?0:[0,4,1,2,3][$('#shape').selectedIndex]
+ $('#amp').value=$('#extent').value;$('#freq').value=$('#rate').value
+ $('#speed').value=vmax()
+
+ const vals=controls.map(c=>+c.value)
+ controls.forEach((c,i)=>c.previousElementSibling.textContent=vals[i]+[' mm',' Hz',' mm/s',''][i])
+ modes.forEach((b,i)=>b.classList.toggle('active',i===mode))
+ plan=trajectory(mode,...vals);
+ $('#travel').textContent=$('#axis').value+' axis · total travel '+plan.A*2+' mm · '+plan.A+' mm each side of center · about one round trip every '+(1/plan.hz).toFixed(1)+' s after the speed limit (the machine decides)'
+ $('#room').textContent='The pen is off, my hands are clear, and the '+$('#axis').value+' axis has at least '+(plan.A+3)+' mm clear on each side of the start, with the pen path on the paper.'
+ samples=[];clock=preview=0
+ $('#summary').textContent=(liveMode()?'Base wave · no live shaping · ':'')+plan.hz.toFixed(2)+' Hz planned · '+plan.duration.toFixed(2)+' s · '+plan.peak.toFixed(2)+' mm/s peak'
+ $('#detail').textContent=['Smooth periodic motion.','Straight ramps with sharp reversals.','Rounded corners reduce abrupt velocity changes.','Sine to triangle and back, with continuous phase.'][mode]+' Timing stretches to respect the speed limit and a 100 mm/s² sampled acceleration estimate. Actual timing depends on DrawCore.'
+ paint();draw();disc();showKnobs();showPetals()
+}
+// Speed cap in mm/s. Live segments last 0.06 s, so the cap also sets the largest step.
+function vmax(){return +$('#vmax').value||6}
+function liveStep(){return .35*vmax()/6}
+function rpmValue(){return Math.min(100,Math.max(.1,+$('#rpm').value||5))}
+// Measured pen rate: completed out-and-back cycles against time spent playing.
+let playClock=0,turnClock=[],lastPetals=-Infinity
+function countTurn(){
+ turns++;turnClock.push(playClock);if(turnClock.length>9)turnClock.shift()
+}
+function measuredHz(){
+ if(turnClock.length<3)return null
+ const gaps=turnClock.slice(1).map((t,i)=>t-turnClock[i]).filter(g=>g>0).sort((a,b)=>a-b)
+ if(!gaps.length)return null
+ return 1/gaps[Math.floor(gaps.length/2)]
+}
+function petalLine(hz,rev){
+ const n=hz*rev,near=Math.max(1,Math.round(n)),off=n-near
+ return '<b>'+n.toFixed(2)+' petals per turn</b> · '+hz.toFixed(3)+' Hz · one round trip '+(1/hz).toFixed(1)+' s · '+near+'-petal '+(off>=0?'+':'−')+Math.abs(off).toFixed(2)
+}
+function showPetals(){
+ const rpm=rpmValue(),rev=60/rpm,m=measuredHz()
+ $('#petals').innerHTML='Paper '+rpm+' RPM · one turn '+rev.toFixed(1)+' s<br>'
+  +'Planned · '+petalLine(plan.hz,rev)+'<br>'
+  +'Measured · '+(m?petalLine(m,rev)+' <small>· median of the last '+(turnClock.length-1)+' round trips</small>':'<small>Shows after 3 round trips in Start Auto</small>')+'<br>'
+  +'<small>For 6 petals the pen needs '+(6/rev).toFixed(3)+' Hz. If the speed limit holds the rate down, shorten the travel, raise the limit or slow the paper. Enter the measured paper speed.</small>'
+}
+function draw(){
+ const g=ctx,X=t=>90+1460*t/Math.max(plan.duration,clock),Y=v=>185-143*v/plan.A
+ g.clearRect(0,0,1600,390);g.font='22px Tahoma';g.fillStyle='#8A8F99'
+ for(let j=-1;j<=1;j++){const y=Y(j*plan.A);g.fillText((j*plan.A).toFixed(1),15,y+7);g.fillStyle='#1F2228';g.fillRect(90,y,1460,2);g.fillStyle='#8A8F99'}
+ for(let i=0;i<=4;i++){const t=i*Math.max(plan.duration,clock)/4;g.fillText(t.toFixed(1)+'s',X(t)-24,370)}
+ g.strokeStyle='#39FF14';g.lineWidth=4;g.beginPath();g.moveTo(90,Y(mode===4?plan.A:0))
+ for(const a of plan.steps)g.lineTo(X(a.t),Y(a.to))
+ g.stroke();g.fillStyle='#D58CFF'
+ for(const [t,v] of samples){g.beginPath();g.arc(X(t),Y(v),5,0,7);g.fill()}
+ if(clock){g.fillStyle='#B026FF88';g.fillRect(X(clock),14,3,326)}
+}
+function disc(){
+ const g=$('#disc').getContext('2d'),rpm=Math.min(100,Math.max(.1,+$('#rpm').value||5))
+ g.clearRect(0,0,640,640);g.beginPath();g.arc(320,320,308,0,Math.PI*2);g.fillStyle='#07080A';g.fill()
+ g.beginPath();g.strokeStyle='#39FF14';g.lineWidth=1.5
+ const live=liveMode(),params=snapshot()
+ // Keep the radial swing inside the preview disc at large travel.
+ const zoom=Math.min(5,100/plan.A)
+ for(let k=0;k<=6000;k++){
+ const a=k*16*Math.PI/6000,t=a*60/rpm/plan.duration,u=t%1*8*Math.PI,s=Math.sin(u),tri=2*Math.asin(s)/Math.PI,w=Math.sin(u/8)**2
+ const r=live?200+zoom*sculpt(u,params):200+zoom*plan.A*[s,tri,Math.asin(.94*s)/Math.asin(.94),s*(1-w)+tri*w,Math.cos(u)][mode]
+ g.lineTo(320+r*Math.cos(a),320+r*Math.sin(a))
+ }
+ g.stroke()
+}
+$('#rpm').oninput=()=>{disc();showPetals()}
+for(const id of ['stage','shape','extent','rate','vmax'])$('#'+id).onchange=configure
+let clearedAt=null
+function mark(id,done,skip){
+ const badge=$(id),label=done?'✓ Connected':skip?'Optional in this stage':'Not connected'
+ if(badge.textContent!==label)badge.textContent=label
+ badge.classList.toggle('done',done)
+}
+function validRoom(){
+ return clearedAt&&clearedAt.max>=plan.A&&clearedAt.axis===$('#axis').value&&pos.length===3&&pos.every((v,i)=>Math.abs(v-clearedAt.pos[i])<=.01)
+}
+function ready(){return verified&&!lock&&state==='Idle'&&Date.now()-last<500&&!job&&!preview&&!document.hidden}
+function paint(){
+ if(center&&(!verified||lock||!$('#arm').checked||Date.now()-last>500||!['Idle','Run'].includes(state)))endAuto()
+ const stage=$('#stage').selectedIndex
+ const missing=stage&&(!analyser||(pipe&&performance.now()-received>500))
+ mark('#checkP',!!writer&&verified&&!lock&&Date.now()-last<500,false)
+ mark('#checkA',!!analyser&&(!pipe||performance.now()-received<=500),!stage)
+ mark('#checkM',!!input,stage!==3)
+ if(!center&&!job&&!origin&&!held&&$('#arm').checked&&!validRoom())$('#arm').checked=false
+ $('#auto').disabled=!center&&(!validRoom()||(stage===3&&!input)||missing||!ready()||!!origin||!!held||!$('#arm').checked)
+ for(const id of ['stage','extent','rate','shape','vmax'])$('#'+id).disabled=!!center||!!job||!!preview
+ $('#performance').hidden=stage<3
+ $('#mixPanel').hidden=stage!==4
+ for(const id of ['shape','feature'])$('#'+id).parentElement.hidden=stage===4
+ $('#channel').disabled=!!center||!!job
+ $('#linkKnobs').disabled=!!center||!!job||!!input
+ $('#feature').disabled=stage!==2
+ $('#gate').disabled=!stage
+ $('#guide').textContent=['Moves without music. Preview first, then remove the pen and run 10 round trips; press Stop Auto to end.','The song\'s loudness only starts and stops motion. Gaps between beats do not reset the phase.','While music plays the swing stays at 40% or more. The next swing is set each time the pen crosses center, so it never jumps.','Music starts and stops motion; the FLX4 knobs reshape the chosen wave live. Press Start Auto here; the manual platter below is not needed.','Music blends three paths on its own and pauses in silence. Connect the FLX4 to keep shaping it. The record preview uses the current mix, not the whole song.'][stage]
+ $('#reason').textContent=center?(playing?'Drawing':'Waiting for music')+' · '+turns+' trips':lock?'Motion locked':state.startsWith('Hold')?'Machine on hold':!verified?'Connect the plotter':stage===3&&!input?'Connect MIDI':missing?'Connect audio':!$('#arm').checked?'Tick the safety check above':job?'Running':!validRoom()?'Confirm clearance on both sides':'Ready'
+
+ if(origin&&(!verified||lock||!$('#arm').checked||Date.now()-last>500||!['Idle','Run'].includes(state)))releaseDJ()
+ $('#route').disabled=!origin&&(!!center||!input||!seen||!ready()||held!==''||!$('#arm').checked)
+ $('#deck').disabled=!!origin
+ $('#stop').disabled=!center&&!origin&&!job&&!preview&&!held
+
+ const jogReady=!center&&!origin&&ready()&&$('#arm').checked&&!held
+ $('#mapping').textContent='Right → '+describe(0)+'    Up → '+describe(1)
+ for(const key of Object.keys(dirs)){
+ const button=$('#'+key);button.disabled=!jogReady;button.classList.toggle('lit',key===(job?.key||held))
+ }
+ for(const id of [...prefs,'stepSize'])$('#'+id).disabled=!!center||!!origin||!!job||!!preview||!!held
+ const ok=!held&&ready()&&$('#arm').checked,fresh=Date.now()-last<700
+ $('#state').textContent=preview?'Preview':!writer?'Offline':lock?'Locked':state.startsWith('Hold')?state:!verified?'Identifying':!fresh?'Waiting':job?job.stop?'Draining':'Streaming':state
+ $('#connect').disabled=!!center||!!origin||opening||closing||!!job||!!preview
+ $('#connect').textContent=writer?'Disconnect':'Connect Plotter'
+ $('#arm').disabled=!ready()||!!center||!!origin||!!held
+ $('#run').disabled=!ok
+ $('#back').disabled=!ok||!home||Math.abs(pos[home.i]-home.x)>2.1||Math.abs(pos[home.i]-home.x)<.01
+ $('#preview').disabled=!!center||!!origin||!!held||!!job
+ $('#preview').textContent=preview?'End Preview':'Preview Only'
+
+ for(const c of [...controls,...modes])c.disabled=!!job||!!preview
+ $('#axis').disabled=!!center||!!origin||!!job||!!preview||!!held
+ all('output').forEach((o,i)=>o.textContent=fresh?pos[i]?.toFixed(3)??'—':'—')
+ $('#start').textContent=home?'Start  '+'XY'[home.i]+' '+home.x.toFixed(2)+' mm':'Start not set'
+ $('#queue').textContent=(job?.q.length||0)+' / 3'
+ $('#ack').textContent=latency===null?'—':latency+' ms'
+ $('#sent').textContent=count;$('#elapsed').textContent=clock.toFixed(2)+' s'
+}
+function stopStream(){
+ endAuto()
+ releaseDJ()
+ held=''
+ preview=0
+ if(job&&!job.stop){job.stop=true;job.drain=Date.now();note('Stream stopped. Waiting for sent moves to finish.')}
+ paint()
+}
+// Only a position outside the cleared range freezes the controller with a feed hold.
+// Other faults stop sending; the few moves already queued (under 1.5 mm) finish normally.
+const urgent=/outside test range/i
+function fault(s){
+ held=''
+ const hold=!!job&&urgent.test(s)
+ if(hold)send('!')
+ job=null;lock=true;$('#arm').checked=false;note(s+' Check the machine before reconnecting.');log('! '+s);paint()
+ usbNoticeText('The page stopped motion · reason: '+s+(hold?' · Hold sent; restart the plotter.':' · Controller not on hold. Disconnect and connect again to continue; no restart needed.'))
+}
+async function send(s){
+ if(!writer)return
+ if(s!=='?')log('› '+s.trim())
+ try{await writer.write(new TextEncoder().encode(s))}catch(e){if(!closing)disconnect(e.message)}
+}
+function start(back){
+ if(!ready()||!$('#arm').checked)return
+ const mapped=drawingAxis(),i=back?home.i:mapped.i,x=pos[i]
+ if(back&&Math.abs(home.x-x)>2.1)return
+ if(!back)home={i,x}
+ const steps=back?[{to:home.x-x,dx:home.x-x,feed:120}]:plan.steps.map(a=>({...a,to:a.to*mapped.sign,dx:a.dx*mapped.sign}))
+ job={i,x,steps,k:0,q:[],wait:0,begin:Date.now(),progress:Date.now(),back,sign:mapped.sign}
+ if(!back){samples=[];clock=0}
+ count=0;latency=null;note(back?'Returning to the test start.':'Streaming short relative moves. Press Esc to stop sending.')
+ pump();paint()
+}
+// One outstanding ACK. Never prefill beyond a reversal or three pending moves.
+function pump(){
+ const j=job
+ if(!j||j.stop||j.wait||j.q.length>=3||document.hidden||Date.now()-last>350)return
+ if(j.loop){
+   if(!center||!playing||!$('#arm').checked||performance.now()-prevTime>220)return
+   if(j.k===j.steps.length)nextMove(j)
+ }
+ if(j.k>=j.steps.length)return
+ const a=j.steps[j.k]
+ if(j.loop&&(!Number.isFinite(a.to)||Math.abs(a.to)>plan.A+.001||Math.abs(a.dx)>Math.max(.5,liveStep()+.002)))return fault('Segment outside travel limits.')
+ if(j.q.length&&j.q.at(-1).dx*a.dx<0)return
+ j.k++;j.q.push(a);j.wait=Date.now();count++
+ send('G21G91G1'+'XY'[j.i]+Number(a.dx.toFixed(3))+'F'+a.feed+'\r')
+}
+function status(){
+ const j=job;if(!j)return
+ if(!['Idle','Run'].includes(state))return fault('Unexpected motion state '+state)
+ const v=pos[j.i]-j.x
+ if(!j.back){clock=(last-j.begin)/1000;samples.push([clock,v*j.sign]);draw()}
+ if(j.loop&&Math.abs(v)>plan.A+.05)return fault("Loop outside test range.")
+ if(!j.back&&Math.abs(v)>plan.A+.05)return fault('Outside test range.')
+ while(j.q.length){
+ const a=j.q[0]
+ // Idle with every ok received means the controller finished all it was sent.
+ // MPos is reported in 0.01 mm steps, so position alone cannot confirm tiny moves.
+ const drained=j.loop&&state==='Idle'&&!j.wait
+ if((v-a.to)*Math.sign(a.dx)<-.004&&!drained)break
+ if(a.cycle)countTurn()
+ j.q.shift();j.progress=last
+ }
+ // Re-anchor the planned position to the reported one so rounding never accumulates.
+ if(j.loop&&state==='Idle'&&!j.wait&&!j.q.length&&j.k===j.steps.length){j.cursor=Number(v.toFixed(3));j.progress=last}
+ if(j.loop&&!j.stop)return pump()
+ if(!j.wait&&!j.q.length&&state==='Idle'&&(j.stop||j.k===j.steps.length)){
+ const expected=j.steps[j.k-1]?.to||0
+ if(!j.loop&&Math.abs(v-expected)>.03)return fault('Unexpected final position.')
+ job=null;note(j.stop?'Stopped. Check the position before returning.':j.key?'Jog complete. Check the physical direction.':j.back?'Returned to start.':'Test complete. Check the reported trace against the planned curve.')
+ }else pump()
+}
+function line(s){
+ if(!s||closing)return
+ if(s.startsWith('<')){
+ const m=s.match(/^<([^|>]+).*?MPos:([-+\d.]+),([-+\d.]+),([-+\d.]+)/)
+ if(!m)return
+ const p=m.slice(2).map(Number);if(!p.every(Number.isFinite))return
+ if(state!==m[1]||p.join()!=pos.join())log('‹ '+s)
+ state=m[1];pos=p;last=Date.now();trace();if(!['Idle','Run'].includes(state))held=''
+ const hold=state.startsWith('Hold')
+ if(hold){
+   if(job)job=null
+   held='';$('#arm').checked=false;releaseDJ();endAuto()
+   usbNoticeText('Connected · '+state+' · Controller on hold. Remove the pen, disconnect, power-cycle the plotter (USB too) and connect again. Earlier motion will not resume.')
+ }else if(!verified){
+   usbNoticeText('Serial port answered · '+state+' · Waiting for DrawCore to identify itself; motion disabled.')
+ }else if(state==='Alarm')fault(s);else{if(!lock)usbNoticeText('');status()}
+ }else{
+ log('‹ '+s)
+ if(/^DrawCore V/i.test(s)){
+ if(verified)return fault('Controller restarted.')
+ verified=true;note(s+' · Check axis clearance before enabling motion.');send('?')
+ }else if(/^ok$/i.test(s)&&job?.wait){
+ latency=Date.now()-job.wait;job.wait=0;pump()
+ }else if(/^(error|ALARM)/i.test(s))fault(s)
+ }
+ paint()
+}
+let loop
+async function listen(r){
+ const dec=new TextDecoder();let buf=''
+ try{while(!closing){
+ const {value,done}=await r.read();if(done)break
+ buf+=dec.decode(value,{stream:true});const lines=buf.split(/[\r\n]+/);buf=lines.pop()
+ lines.forEach(s=>line(s.trim()))
+ }}catch(e){log(e.message)}finally{r.releaseLock();reader=null;if(!closing)disconnect('USB connection lost.')}
+}
+function usbNoticeText(msg){
+ const el=$('#usbNotice');el.hidden=!msg;el.textContent=msg
+}
+async function disconnect(reason){
+ if(closing)return
+ closing=true;held='';job=null;verified=false;home=null;last=0;state='';pos=[];trace(true);$('#arm').checked=false;paint()
+ try{await reader?.cancel();await loop}catch{}
+ try{writer?.releaseLock()}catch{}writer=null
+ try{await port?.close()}catch{}port=null;closing=false;lock=false;usbNoticeText(reason);note(reason);paint()
+}
+$('#connect').onclick=async()=>{
+ if(writer)return disconnect('Disconnected. The controller may remain in G91 relative mode.')
+ if(!navigator.serial)return usbNoticeText('Open this page in desktop Chrome and allow serial port access.')
+ usbNoticeText('');opening=true;paint()
+ try{
+ port=await navigator.serial.requestPort();await port.open({baudRate:115200})
+ writer=port.writable.getWriter();reader=port.readable.getReader();loop=listen(reader)
+ connected=polled=Date.now();send('v\r');note('Checking DrawCore firmware…')
+ }catch(e){await disconnect(e.name==='NotFoundError'?'No device chosen. Pick usbmodem201912341.':'Could not open the serial port; another page may be using it. '+e.message)}
+ finally{opening=false;paint()}
+}
+function tick(){
+ const now=Date.now()
+ if(preview){clock=Math.min(plan.duration,(now-preview)/1000);if(clock>=plan.duration)preview=0;draw();paint()}
+ if(!writer||closing)return
+ if(now-(last||connected)>4500)return disconnect('No status response. Check USB and reconnect.')
+ if(!verified){if(now-polled>450){polled=now;send('?')}return}
+ if(held&&(now-last>500||document.hidden||!$('#arm').checked))held=''
+ if(held&&now>=repeatAt&&ready())jogKey(held)
+ if(job){
+ if(now-last>600||now-job.progress>2500||(job.wait&&now-job.wait>1000))return fault('Motion or reply timeout.')
+ pump()
+ }
+ if((center||origin)&&now-last>500)stopStream()
+ if(now-polled>=(job?50:220)){polled=now;send('?');if(now-last>700)paint()}
+}
+modes.forEach((b,i)=>b.onclick=()=>{mode=i;configure()})
+controls.forEach(c=>c.oninput=configure)
+$('#axis').onchange=()=>{
+ $('#axis').blur();$('#arm').checked=false;clearedAt=null;history4=[];home=null
+ $('#signal').getContext('2d').clearRect(0,0,1200,240)
+ configure()
+}
+$('#run').onclick=()=>start(false)
+$('#back').onclick=()=>start(true)
+$('#arm').onchange=()=>{
+ held=''
+ clearedAt=$('#arm').checked&&ready()?{pos:pos.slice(),max:plan.A,axis:$('#axis').value}:null
+ paint()
+}
+$('#preview').onclick=()=>{if(preview)return stopStream();samples=[];clock=0;preview=Date.now();paint()}
+$('#stop').onclick=stopStream
+$('#clear').onclick=()=>$('#log').textContent=''
+window.addEventListener('keydown',e=>{if(e.key==='Escape')stopStream()})
+window.addEventListener('blur',()=>{if(!center)stopStream()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopStream()})
+let midi,input,origin=null,seen=false,virtual=0,events=0,lastWheel=-Infinity
+function releaseDJ(){
+ if(!origin)return
+ origin=null
+ $('#route').classList.remove('active')
+ $('#route').textContent='Enable DJ Motion'
+ $('#live').textContent='Preview only · Platter control released. Check clearance before enabling again.'
+}
+function resetDeck(){
+ releaseDJ();seen=false;virtual=events=0
+ $('#raw').textContent='Waiting for the platter';$('#dot').style.left='50%';paint()
+}
+$('#deck').onchange=resetDeck
+$('#route').onclick=()=>{
+ if(origin)return stopStream()
+ if(!ready()||!input||!seen||held||!$('#arm').checked||performance.now()-lastWheel<300){
+ $('#live').textContent='Let the platter settle, then click Enable again.';return
+ }
+ origin=pos.slice();$('#route').classList.add('active');$('#route').textContent='Stop DJ · Esc'
+ $('#live').textContent='Enabled · Gently turn the selected platter. Clockwise is '+$('#axis').value+'+';paint()
+}
+const knobs=[{},{}]
+function adaptive(){return $('#stage').selectedIndex===4}
+function liveMode(){return $('#stage').selectedIndex>=3}
+let mix=[1,0,0],lastMixDraw=-Infinity
+function updateMix(bands,dt){
+ // Convert dB to relative amplitude, then low-pass the normalized weights.
+ const peak=Math.max(...bands)
+ if(!Number.isFinite(peak)||peak<=-95)return
+ const energy=bands.map(db=>10**((db-peak)/20))
+ const total=energy.reduce((a,b)=>a+b,0)
+ const alpha=1-Math.exp(-dt/.55)
+ mix=mix.map((x,i)=>x+alpha*(energy[i]/total-x))
+}
+function showMix(on){
+ const lead=mix.indexOf(Math.max(...mix))
+ $('#mixStatus').textContent=on?['Low leads','Mid leads','High leads'][lead]:'Waiting for music'
+ mix.forEach((v,i)=>{
+  $('#mix'+i).value=on?v:0
+  $('#pct'+i).textContent=on?Math.round(100*v)+'%':'—'
+ })
+}
+function snapshot(){
+ return {auto:adaptive(),c:knob(0)*2-1,depth:.15+.85*knob(1),offset:(knob(2)-.5)*.5,h:(knob(3)-.5)*.8}
+}
+function knob(i){
+ const k=knobs[$('#channel').selectedIndex][i]
+ if(k?.hi==null)return .5
+ const v=(128*k.hi+(k.lo??k.hi))/16383
+ return Math.abs(v-.5)<.012 ? .5 : v
+}
+function sculpt(t,{auto,c,depth,offset,h}=snapshot()){
+ const v=Math.sin(t),tri=2*Math.asin(v)/Math.PI,w=Math.sin(t/8)**2
+ const rounded=Math.asin(.94*v)/Math.asin(.94)
+ const base=auto?mix[0]*v+mix[1]*rounded+mix[2]*(.76*tri+.24*Math.sin(5*t)):[v,tri,rounded,v*(1-w)+tri*w,Math.cos(t)][mode]
+ const fx=c<0?2*Math.asin(Math.max(-1,Math.min(1,base)))/Math.PI:Math.tanh(2.6*base)/Math.tanh(2.6)
+ const u=base+(fx-base)*Math.abs(c)
+ return plan.A*(offset+depth*(1-Math.abs(offset))*(u+h*Math.sin(5*t))/(1+Math.abs(h)))
+}
+function showKnobs(){
+ const d=$('#channel').selectedIndex
+ $('#knobStatus').textContent=input?'FLX4 · CH '+(1+d)+' · '+Object.values(knobs[d]).filter(k=>k.hi!=null).length+'/4 received':'Waiting for FLX4'
+ for(let i=0;i<4;i++){
+   $('#bar'+i).value=knob(i)
+   $('#val'+i).textContent=knobs[d][i]?.hi==null?'Not turned yet':Math.round(100*knob(i))+'%'
+ }
+ const g=$('#gesture').getContext('2d')
+ g.clearRect(0,0,1000,160);g.fillStyle='#2A2D33';g.fillRect(0,80,1000,1)
+ g.beginPath();g.strokeStyle='#39FF14';g.lineWidth=3
+ const params=snapshot()
+ for(let x=0;x<=1000;x++)g.lineTo(x,80-74*sculpt(x*Math.PI/250,params)/plan.A)
+ g.stroke()
+}
+let redraw=false
+function refreshKnobs(){
+ if(redraw)return
+ redraw=true;requestAnimationFrame(()=>{redraw=false;showKnobs();if(liveMode())disc()})
+}
+$('#channel').onchange=refreshKnobs
+$('#linkKnobs').onclick=()=>$('#midi').click()
+// FLX4 platter during Auto, on the performance channel deck.
+// Touch (note 54) pauses the line; turning while touched scratches the phase; the rim nudges it.
+const jog={touch:false,lastTop:-Infinity,scratch:0,nudge:0}
+function jogHeld(){return jog.touch||performance.now()-jog.lastTop<250}
+function showJog(){
+ const t=$('#jogState');if(!t)return
+ t.textContent='JOG · CH '+($('#channel').selectedIndex+1)+' · '+(!center?'active after Start Auto':jogHeld()?'Held · paused; turn to push forward or pull back':'Released · drawing; turn the edge to nudge the phase')
+}
+function handleJog(status,cc,value){
+ const type=status&0xF0
+ if((status&0x0F)!==$('#channel').selectedIndex||!center||!liveMode())return false
+ if((type===0x90||type===0x80)&&cc===54){jog.touch=type===0x90&&value>0;showJog();return true}
+ if(type!==0xB0||![33,34,35].includes(cc)||value===64)return false
+ const delta=value-64
+ if(cc===33&&!jogHeld())jog.nudge=Math.max(-.1,Math.min(.1,jog.nudge+delta/4000))
+ else{if(cc!==33)jog.lastTop=performance.now();jog.scratch=Math.max(-.5,Math.min(.5,jog.scratch+delta/400))}
+ // Scratching changes the pace, so restart the measured-rate window.
+ turnClock=[];showJog();return true
+}
+function receive(e){
+ const [status,cc,value]=e.data
+ if(value==null)return
+ // Pioneer FLX4 sends paired 14-bit CCs, CFX on channel 7, EQ on 1 and 2.
+ { const low=cc>=32,msb=low?cc-32:cc
+ const d=status===182&&[23,24].includes(msb)?msb-23:status-176
+ const i=status===182&&[23,24].includes(msb)?0:[-1,15,11,7].indexOf(msb)
+ if((d===0||d===1)&&i>=0&&(status===182||status===176||status===177)){
+   const k=knobs[d][i]??={}
+   k[low?'lo':'hi']=value
+   refreshKnobs();return;}
+ }
+ if(handleJog(status,cc,value))return
+ if(status!==176+Number($('#deck').value)||![33,34,35].includes(cc)||!Number.isInteger(value)||value===64)return
+ const delta=value-64
+ lastWheel=performance.now()
+ virtual=Math.max(-50,Math.min(50,virtual+delta))
+ $('#dot').style.left=(50+virtual)+'%'
+ $('#raw').textContent=(delta>0?'→ ':'← ')+'CC '+cc+' · '+value+' · '+(++events)+' messages'
+ if(!seen){seen=true;paint()}
+ if(!origin||!ready()||!document.hasFocus()||lastWheel-e.timeStamp>120||Date.now()-last>350)return
+ const {i,sign}=drawingAxis(),next=pos[i]-origin[i]+Math.sign(delta)*sign*.5
+ if(Math.abs(next)>2.001){$('#live').textContent='At the test limit · turn the other way to come back';return}
+ $('#live').textContent='Enabled · target '+ 'XY'[i]+' '+next.toFixed(2)+' mm'
+ jogKey(delta>0?'ArrowRight':'ArrowLeft',true)
+}
+function bindDJ(){
+ const old=input
+ if(input)input.onmidimessage=null
+ resetDeck()
+ input=[...midi.inputs.values()].find(p=>p.state==='connected'&&/FLX.?4/i.test(p.name))
+ if(old!==input){
+   if(center&&liveMode()&&old)stopStream()
+   knobs[0]={};knobs[1]={}
+ }
+ refreshKnobs()
+ if(input)input.onmidimessage=receive
+ $('#linkKnobs').textContent=input?'✓ MIDI Connected':'Connect MIDI'
+ $('#device').textContent=input?input.name+' · MIDI connected. Gently turn the selected platter to test.':'No FLX4 found. Check the USB data cable.'
+ paint()
+}
+$('#midi').hidden=true
+$('#midi').onclick=async()=>{
+ try{
+ midi=await navigator.requestMIDIAccess()
+ midi.onstatechange=bindDJ;bindDJ()
+ }catch(err){$('#knobStatus').textContent=$('#device').textContent='Allow MIDI access in Chrome. '+err.message}
+}
+let center=null,stream,ac,analyser,timeData,spectrum,phase=0,env=0,history4=[],prevTime=0,lastMove=0
+let playing=false,turns=0,heard=-Infinity,cycleIndex=0,scaleLoop=1
+function endAuto(){
+ if(center)$('#arm').checked=false
+ if(job?.loop)job.stop=true
+ playing=false
+
+ center=null
+ $('#auto').textContent='Start Auto';$('#auto').classList.remove('active')
+ jog.touch=false;jog.lastTop=-Infinity;showJog()
+}
+$('#auto').onclick=()=>{
+ if(center)return stopStream()
+ if((!adaptive()&&liveMode()&&!input)||!validRoom()||($('#stage').selectedIndex&&((pipe&&performance.now()-received>500)||!analyser))||!ready()||origin||held||!$('#arm').checked)return
+ center=pos.slice();livePhase=0;phase=env=0;turns=cycleIndex=0;scaleLoop=1;heard=-Infinity;history4=[];home=null;prevTime=performance.now();count=0;playClock=0;turnClock=[];jog.scratch=jog.nudge=0;showPetals();showJog()
+ $('#auto').textContent='Stop Auto · Esc';$('#auto').classList.add('active');paint()
+}
+let pipe=null,levels=null,received=0
+function closeAudio(msg){
+ showMix(false);heard=-Infinity
+ pipe?.close();pipe=null;levels=null
+
+ if(center)stopStream()
+ stream?.getTracks().forEach(t=>t.stop());stream=null
+ ac?.close();ac=analyser=null
+ $('#listen').textContent='Connect Audio';$('#source').disabled=false;$('#audioState').textContent=msg
+ $('#power').value=-90;$('#readout').textContent='Preview only';paint()
+}
+$('#listen').onclick=async()=>{
+ if(stream||pipe)return closeAudio('Disconnected')
+ const btn=$('#listen');btn.disabled=true;$('#source').disabled=true
+ try{
+ if($('#source').value==='app'){
+ if(location.hostname!=='127.0.0.1')throw Error('Rekordbox audio works only in the local version (Start_Sonic.command)')
+ const link=pipe=new EventSource('/levels')
+ $('#audioState').textContent='Waiting for macOS permission or audio…'
+ btn.textContent='Disconnect Audio';phase=env=0;history4=[]
+ link.onerror=()=>{if(link===pipe)closeAudio('Connection lost. Check permissions or close duplicate pages')}
+ link.onmessage=e=>{
+ if(link!==pipe)return
+ const data=JSON.parse(e.data)
+ if(typeof data==='string')return closeAudio(data||'Check Rekordbox and the Screen & System Audio Recording permission')
+ if(!data)return
+ if(data.length!==4||!data.every(Number.isFinite))return closeAudio('Invalid signal')
+ if(center&&$('#stage').selectedIndex&&performance.now()-received>550)stopStream()
+ received=performance.now();levels=data
+ if(!analyser){analyser={};prevTime=received;paint()}
+ }
+ return
+ }
+ const system=$('#source').value==='system'
+ ac=new AudioContext();await ac.resume()
+ stream=system?await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include'}):await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+ if(!stream.getAudioTracks().length)throw Error('No audio track · turn on Share audio or use the microphone')
+ const current=stream
+ for(const t of stream.getTracks())t.onended=()=>{if(current===stream)closeAudio('Input ended')}
+ analyser=ac.createAnalyser();analyser.fftSize=4096;analyser.smoothingTimeConstant=.35
+ ac.createMediaStreamSource(stream).connect(analyser)
+ timeData=new Float32Array(analyser.fftSize);spectrum=new Float32Array(analyser.frequencyBinCount)
+ btn.textContent='Disconnect Audio';phase=env=0;history4=[];paint()
+ }catch(e){closeAudio(e.message)}finally{btn.disabled=false}
+}
+let livePhase=0
+function nextLive(j){
+ if(!input&&!adaptive())return stopStream()
+ if(j.k>60){j.steps.splice(0,j.k-1);j.k=1}
+ // Only advance when a segment can enter the existing bounded queue.
+ for(let k=0;k<80;k++){
+   const step=liveStep(),held=jogHeld()
+   // Held platter: the phase moves only by the scratch. Released: normal pace plus a small nudge.
+   const nudge=held?0:Math.max(-.004,Math.min(.004,jog.nudge))
+   let d=held?Math.max(-.02,Math.min(.02,jog.scratch)):plan.hz*.06+nudge
+   let next=livePhase+d,goal=sculpt(next*2*Math.PI)*j.sign
+   // Slow the phase instead of flattening the shape when knobs ask for more speed than the cap.
+   for(let h=0;h<5&&Math.abs(goal-j.cursor)>step;h++){d/=2;next=livePhase+d;goal=sculpt(next*2*Math.PI)*j.sign}
+   const to=Number(Math.max(j.cursor-step,Math.min(j.cursor+step,goal)).toFixed(3))
+   const dx=Number((to-j.cursor).toFixed(3))
+   if(j.q.length&&j.q.at(-1).dx*dx<0)return
+   if(held)jog.scratch-=d;else jog.nudge-=nudge
+   // Keep a cycle mark even when its own segment rounds to zero.
+   j.pendingCycle||=!held&&Math.floor(next)>Math.floor(livePhase)
+   livePhase=next
+   // Moves under two 0.01 mm steps wait and merge into the next one.
+   if(Math.abs(dx)<.02)continue
+   j.steps.push({dx,to,feed:Math.max(1,Math.min(Math.round(350*vmax()/6),Math.round(Math.abs(dx)*1000))),cycle:j.pendingCycle})
+   j.pendingCycle=false
+   j.cursor=to;return
+ }
+}
+function nextMove(j){
+ if(liveMode())return nextLive(j)
+ if(j.k>60&&!j.q.length){j.steps=[];j.k=0}
+ const list=plan.steps
+ for(let attempt=0;attempt<list.length;attempt++){
+   const a=list[cycleIndex],zero=mode===4?Math.abs(a.to)===plan.A:a.to===0
+   const to=Number((a.to*scaleLoop*j.sign).toFixed(3))
+   const dx=Number((to-j.cursor).toFixed(3))
+   if(j.q.length&&j.q.at(-1).dx*dx<0)return
+   cycleIndex=(cycleIndex+1)%list.length
+   if(zero&&mode!==4)scaleLoop=$('#stage').selectedIndex===2 ? .4+.6*env:1
+   if(mode===4&&a.to===0)scaleLoop=$('#stage').selectedIndex===2 ? .4+.6*env:1
+   j.pendingCycle||=!!a.cycle
+   if(!dx)continue
+   j.steps.push({dx,to,feed:Math.max(1,Math.min(Math.round(vmax()*60),Math.round(60*Math.abs(dx)/a.dt))),cycle:j.pendingCycle})
+   j.pendingCycle=false
+   j.cursor=to;return
+ }
+}
+function loopMotion(){
+ if(!center||!playing||!ready()||!$('#arm').checked||Date.now()-last>350)return
+ const {i,sign}=drawingAxis(),x=center[i],cursor=Number((pos[i]-x).toFixed(3))
+ if(Math.abs(cursor)>plan.A+.05)return stopStream()
+ const steps=[]
+ let start=cursor
+ if(!liveMode()&&!cycleIndex&&mode===4&&Math.abs(cursor-sign*plan.A)>.025){
+   start=sign*plan.A
+   const parts=Math.ceil(Math.abs(start-cursor)/.3)
+   let from=cursor
+   for(let n=1;n<=parts;n++){
+     const to=Number((cursor+(start-cursor)*n/parts).toFixed(3))
+     steps.push({dx:to-from,to,feed:180});from=to
+   }
+ }
+ job={loop:true,i,x,sign,cursor:start,steps,k:0,q:[],wait:0,begin:Date.now(),progress:Date.now(),back:true,key:'Loop'}
+ pump();paint()
+}
+function audioTick(){
+ const stage=$('#stage').selectedIndex
+ if(stage&&!analyser)return
+ const now=performance.now(),dt=Math.min(.1,(now-prevTime)/1000)
+ const stale=stage&&(pipe?now-received>550:ac.state!=='running'||stream.getAudioTracks()[0].muted)
+ if(center&&(now-prevTime>400||stale))stopStream()
+ prevTime=now
+ const f=$('#feature').selectedIndex
+ let db,level,bands
+ if(!stage){db=level=0}else if(pipe){
+ bands=levels.slice(1,4);db=stale?-100:levels[0];level=levels[[1,0,2,3,0][f]]
+ }else{
+ analyser.getFloatTimeDomainData(timeData);analyser.getFloatFrequencyData(spectrum)
+ let sum=0
+ for(const x of timeData)sum+=x*x
+ db=10*Math.log10(sum/timeData.length+1e-10)
+ const width=ac.sampleRate/analyser.fftSize
+ bands=[[40,180],[250,2000],[2000,8000]].map(([lo,hi])=>{
+   let energy=0
+   for(let k=Math.ceil(lo/width);k<=hi/width&&k<spectrum.length;k++)energy+=10**(spectrum[k]/10)
+   return 10*Math.log10(energy+1e-10)
+ })
+ level=bands[[0,-1,1,2,-1][f]]??db
+ }
+ const gate=+$('#gate').value
+ if(!stale&&db>gate)heard=now
+ const on=!stage||(!stale&&now-heard<450)
+ if(stage===4){
+   if(on&&db>gate)updateMix(bands,dt)
+   if(now-lastMixDraw>150||playing!==on){
+     lastMixDraw=now;showMix(on);refreshKnobs()
+   }
+ }
+ playing=on
+ if(center&&on)playClock+=dt
+ if(center&&now-lastPetals>500){lastPetals=now;showPetals()}
+ if(center||$('#jogState').textContent.includes('Held'))showJog()
+ if(!on&&job?.loop)job.stop=true
+ if(stage!==2)env=1
+ const amount=f===4?1:Math.min(1,Math.max(0,(level-gate+6)/Math.max(15,-gate-6)))
+ if(stage===2)env+=((on?amount:0)-env)*(1-Math.exp(-dt/.14))
+ if(on)phase+=dt*plan.hz*2*Math.PI
+ const s=Math.sin(phase),tri=2*Math.asin(s)/Math.PI,w=Math.sin(phase/8)**2
+ let target=(.4+.6*env)*+$('#extent').value*[s,Math.cos(phase),tri,Math.asin(.94*s)/Math.asin(.94),s*(1-w)+tri*w][$('#shape').selectedIndex]
+ loopMotion()
+ if(liveMode())target=sculpt(phase)
+ if(job?.loop)target=job.cursor*job.sign
+ if(center)$('#reason').textContent=(on?'Drawing':'Waiting for music')+' · '+turns+' trips'
+ $('#power').value=db;$('#audioState').textContent=!stage?'Fixed test':stale?'Waiting for audio data':(on?'Sound ':'Silent ')+db.toFixed(0)+' dBFS'
+ $('#readout').textContent=(center?'Auto':'Preview')+' · '+(on?target.toFixed(2)+' mm':'Paused')
+ const {i,sign}=drawingAxis()
+ history4.push([now,on?target:null,center?(pos[i]-center[i])*sign:null])
+ while(history4[0][0]<now-8000)history4.shift()
+ const g=$('#signal').getContext('2d')
+ g.clearRect(0,0,1200,240);g.fillStyle='#1F2228'
+ for(let x=0;x<1200;x+=150)g.fillRect(x,0,1,240)
+ g.fillRect(0,120,1200,2)
+ for(let j=1;j<=2;j++){
+ g.beginPath();g.strokeStyle=j===1?'#39FF14':'#B026FF';g.lineWidth=j===1?4:2
+ let pen=false
+ for(const row of history4){
+ if(row[j]===null){pen=false;continue}
+ const x=1200-(now-row[0])*.15,y=120-row[j]*105/plan.A
+ if(pen)g.lineTo(x,y);else g.moveTo(x,y)
+ pen=true
+ }
+ g.stroke()
+ }
+}
+setInterval(audioTick,40)
+
+trace(true);configure();setInterval(tick,10)
+</script></html>
