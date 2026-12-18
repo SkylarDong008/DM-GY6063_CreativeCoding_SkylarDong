@@ -1,8 +1,12 @@
-# Sonic Record
+# Hand over Hand
 
 **DM-GY 6063 Creative Coding · Final Project · Skylar Dong · Fall 2026**
 
-Sonic Record turns a DJ set into a drawing. Paper spins on a motorized turntable while a pen plotter moves a pen toward and away from its center. The music and the DJ controller change that motion while the drawing is in progress, so each sheet keeps a trace of how the set was played.
+*Who made this, me or the machine?*
+
+Project page: https://skylardong.is/making/creative-coding/sonic-record
+
+Hand over Hand is a drawing made by a person and a machine together. Paper spins on a motorized turntable while a pen plotter moves a pen toward and away from its center. The music sets the wave, and I bend it live at a DJ controller, so both the machine's marks and mine stay on the paper.
 
 ---
 
